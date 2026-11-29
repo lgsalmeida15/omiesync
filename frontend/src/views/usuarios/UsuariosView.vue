@@ -5,7 +5,7 @@
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <div class="section-title" style="margin:0">USUARIOS</div>
-      <button class="btn-primary" @click="openCreate">+ Novo Usuario</button>
+      <button class="btn-primary" :disabled="!grupoId" @click="openCreate">+ Novo Usuario</button>
     </div>
     <div class="table-card">
       
@@ -17,7 +17,10 @@
         <option v-for="g in grupos" :key="g.id" :value="g.id">{{ g.nome }}</option>
       </select>
     </div>
-<div v-if="loading" style="padding:48px;text-align:center"><div class="spinner"></div></div>
+<!-- Sem grupo escolhido nao ha lista: dizer isso e melhor do que a mensagem de
+         lista vazia, que sugeriria um grupo sem nenhum usuario. -->
+    <div v-if="!grupoId" style="padding:48px;text-align:center;font-family:var(--font-body);font-size: var(--fs-xs);color:var(--text-dim)">Selecione um grupo para gerenciar os usuarios.</div>
+    <div v-else-if="loading" style="padding:48px;text-align:center"><div class="spinner"></div></div>
       <div v-else-if="error" style="padding:32px;text-align:center;font-family:var(--font-body);font-size: var(--fs-xs);color:var(--danger)">{{ error }}</div>
       <div v-else-if="usuarios.length===0" style="padding:48px;text-align:center;font-family:var(--font-body);font-size: var(--fs-xs);color:var(--text-dim)">Nenhum usuario cadastrado.</div>
       <div v-else style="overflow-x:auto">

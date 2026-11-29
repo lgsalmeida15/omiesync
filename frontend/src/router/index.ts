@@ -71,12 +71,18 @@ const router = createRouter({
           meta: { roles: ['admin_grupo'] }
         },
 
-        // Usuários
+        /*
+         * Usuarios — admin_grupo no proprio grupo, admin_global em qualquer um.
+         *
+         * A tela ja trazia o seletor de grupo para o admin global, mas a rota
+         * so aceitava admin_grupo: quem administra a plataforma nao tinha como
+         * criar, editar ou remover usuario nenhum pela interface.
+         */
         {
           path: 'usuarios',
           name: 'Usuarios',
           component: () => import('@/views/usuarios/UsuariosView.vue'),
-          meta: { roles: ['admin_grupo'] }
+          meta: { roles: ['admin_global', 'admin_grupo'] }
         },
 
         // Permissões

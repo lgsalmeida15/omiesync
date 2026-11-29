@@ -137,6 +137,10 @@ const navSections = computed(() => {
   const adminItems: Array<{ to: string; label: string; icon: unknown }> = []
   if (role === 'admin_global') {
     adminItems.push({ to: '/grupos', label: 'Grupos', icon: IconBuilding })
+    // Grupos e Usuarios sao as duas pontas da administracao da plataforma: o
+    // admin global cria, edita e exclui dos dois lados, escolhendo o grupo
+    // dentro da propria tela de usuarios.
+    adminItems.push({ to: '/usuarios', label: 'Usuarios', icon: IconUsers })
     adminItems.push({ to: '/admin/sync-control', label: 'Sync Control', icon: IconSync })
   }
   if (role === 'admin_grupo') {
