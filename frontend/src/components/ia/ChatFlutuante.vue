@@ -9,9 +9,12 @@
       <button
         v-if="ia.disponivel && !ia.aberto"
         class="ia-fab"
+        :class="{ arrastando }"
+        :style="estiloFab"
         aria-label="Abrir o assistente"
-        title="Pergunte ao VisiON"
-        @click="ia.alternar()"
+        title="Pergunte ao VisiON (arraste para mover)"
+        @pointerdown="aoPegar"
+        @click="aoClicar"
       >
         <img src="/chat-assistente.png" alt="" class="ia-fab-icone" />
       </button>
@@ -121,6 +124,89 @@ const SUGESTOES = [
 
 const nomeGrupo = computed(() => auth.nomeGrupoAtivo)
 
+/* ── Gota arrastável ──────────────────────────────────────────────────────
+ *
+ * A gota cobria o canto inferior direito e, em tela cheia de dados, tapava
+ * justamente o ultimo valor de uma tabela. Agora ela se move.
+ *
+ * A posicao e guardada como distancia das bordas DIREITA e INFERIOR, nao como
+ * x/y: assim a gota mantem a relacao com o canto quando a janela muda de
+ * tamanho, que e o que se espera de um botao flutuante.
+ *
+ * So a gota se move. O painel aberto continua ancorado a direita — ele ocupa a
+ * altura toda, e mover isso seria outro recurso.
+ */
+const FAB = 56
+const MARGEM = 8
+const CHAVE_POS = 'ia_fab_pos'
+
+function posicaoSalva(): { right: number; bottom: number } {
+  try {
+    const bruto = JSON.parse(localStorage.getItem(CHAVE_POS) || 'null')
+    if (bruto && typeof bruto.right === 'number' && typeof bruto.bottom === 'number') return bruto
+  } catch { /* chave corrompida: volta ao canto padrao */ }
+  return { right: 22, bottom: 22 }
+}
+
+const pos = ref(posicaoSalva())
+const arrastando = ref(false)
+const estiloFab = computed(() => ({ right: `${pos.value.right}px`, bottom: `${pos.value.bottom}px` }))
+
+/** Impede que a gota pare fora da tela — no arrasto e ao redimensionar. */
+function limitar(p: { right: number; bottom: number }) {
+  const maxR = Math.max(MARGEM, window.innerWidth - FAB - MARGEM)
+  const maxB = Math.max(MARGEM, window.innerHeight - FAB - MARGEM)
+  return {
+    right:  Math.min(Math.max(p.right, MARGEM), maxR),
+    bottom: Math.min(Math.max(p.bottom, MARGEM), maxB),
+  }
+}
+
+let inicio = { x: 0, y: 0, right: 0, bottom: 0 }
+let moveu = false
+
+function aoPegar(e: PointerEvent) {
+  // Botao secundario nao arrasta: deixa o menu de contexto em paz.
+  if (e.button !== 0) return
+  inicio = { x: e.clientX, y: e.clientY, right: pos.value.right, bottom: pos.value.bottom }
+  moveu = false
+  arrastando.value = true
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  window.addEventListener('pointermove', aoMover)
+  window.addEventListener('pointerup', aoSoltar, { once: true })
+  window.addEventListener('pointercancel', aoSoltar, { once: true })
+}
+
+function aoMover(e: PointerEvent) {
+  const dx = e.clientX - inicio.x
+  const dy = e.clientY - inicio.y
+  // Folga de 4px: sem ela, o tremor do clique ja contaria como arrasto e a
+  // gota deixaria de abrir o chat.
+  if (!moveu && Math.hypot(dx, dy) < 4) return
+  moveu = true
+  pos.value = limitar({ right: inicio.right - dx, bottom: inicio.bottom - dy })
+}
+
+function aoSoltar() {
+  arrastando.value = false
+  window.removeEventListener('pointermove', aoMover)
+  if (moveu) localStorage.setItem(CHAVE_POS, JSON.stringify(pos.value))
+}
+
+function aoClicar(e: MouseEvent) {
+  // O clique chega depois do pointerup. Se houve arrasto, ele nao e um clique.
+  if (moveu) { e.preventDefault(); e.stopPropagation(); moveu = false; return }
+  ia.alternar()
+}
+
+function aoRedimensionar() {
+  const novo = limitar(pos.value)
+  if (novo.right !== pos.value.right || novo.bottom !== pos.value.bottom) {
+    pos.value = novo
+    localStorage.setItem(CHAVE_POS, JSON.stringify(novo))
+  }
+}
+
 /*
  * Contexto da tela.
  *
@@ -207,6 +293,10 @@ function aoTeclar(e: KeyboardEvent) {
 
 onMounted(async () => {
   window.addEventListener('keydown', aoTeclar)
+  window.addEventListener('resize', aoRedimensionar)
+  // A janela pode ter mudado de tamanho desde a ultima visita: a posicao salva
+  // pode cair fora da tela atual.
+  aoRedimensionar()
   await ia.verificarDisponibilidade()
   /*
    * O painel lembra que estava aberto, então depois de um F5 ele volta aberto —
@@ -219,7 +309,11 @@ onMounted(async () => {
   if (ia.aberto && ia.disponivel) await ia.carregarConversa()
 })
 
-onBeforeUnmount(() => window.removeEventListener('keydown', aoTeclar))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', aoTeclar)
+  window.removeEventListener('resize', aoRedimensionar)
+  window.removeEventListener('pointermove', aoMover)
+})
 
 // Trocar de grupo troca o interlocutor: a disponibilidade e a conversa são
 // por grupo, e manter a conversa anterior na tela mostraria números de um
@@ -235,8 +329,12 @@ watch(() => auth.user?.grupo_id, async () => {
 /* ── Botão flutuante ── */
 .ia-fab {
   position: fixed;
+  /* right/bottom vem do :style — a gota e arrastavel. Os valores aqui sao so
+     o ponto de partida antes de o componente montar. */
   right: 22px;
   bottom: 22px;
+  /* Sem isto o navegador rola a pagina em vez de arrastar a gota no toque. */
+  touch-action: none;
   width: 56px;
   height: 56px;
   border-radius: 50%;
@@ -251,6 +349,15 @@ watch(() => auth.user?.grupo_id, async () => {
   transition: transform var(--transition), box-shadow var(--transition);
 }
 .ia-fab:hover { transform: translateY(-2px) scale(1.04); }
+/* Durante o arrasto a gota acompanha o ponteiro: a transicao de transform
+   deixaria o movimento atrasado em relacao a mao. */
+.ia-fab.arrastando {
+  cursor: grabbing;
+  transition: none;
+  transform: scale(1.08);
+  box-shadow: var(--shadow-lg);
+}
+.ia-fab.arrastando .ia-fab-icone { pointer-events: none; }
 .ia-fab-icone { width: 38px; height: 38px; display: block; }
 
 /* ── Painel ── */
