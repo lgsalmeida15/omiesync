@@ -364,33 +364,9 @@ onMounted(load)
 </script>
 
 <style scoped>
-.table-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
-table{width:100%;border-collapse:collapse}
-th{font-family:var(--font-body);font-size: var(--fs-xs);letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);padding:11px 18px;text-align:left;background:var(--surface-2);border-bottom:1px solid var(--border)}
-td{padding:10px 18px;font-size: var(--fs-sm);color:var(--text);border-bottom:1px solid var(--border)}
-tr:last-child td{border-bottom:none}
-tr:hover td{background:var(--surface-2)}
-.pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-family:var(--font-body);font-size: var(--fs-xs);font-weight:600}
-.pill-green{background:var(--success-weak);color:var(--success)}
-.pill-gray{background:var(--surface-2);color:var(--text-dim)}
-
-.btn-primary{background:var(--primary);color:var(--text-oncolor);border:none;border-radius:8px;padding:8px 16px;font-size: var(--fs-sm);font-weight:600;cursor:pointer;transition:var(--transition)}
-.btn-primary:hover:not(:disabled){background:var(--primary-hover)}
-
-.btn-danger{background:var(--danger-weak);color:var(--danger);border:1px solid var(--danger-weak);border-radius:8px;padding:6px 12px;font-size: var(--fs-xs);font-weight:600;cursor:pointer;transition:var(--transition)}
-.btn-danger:hover:not(:disabled){background:var(--danger-weak)}
-
-.btn-ghost{background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border-strong);border-radius:8px;padding:6px 12px;font-size: var(--fs-xs);font-weight:600;cursor:pointer;transition:var(--transition)}
-.btn-ghost:hover{border-color:var(--primary);color:var(--primary)}
 
 .wizard-step { display: flex; flex-direction: column; gap: 16px; }
 .step-info { margin-bottom: 8px; }
 .step-title { font-size: var(--fs-base); font-weight: 700; color: var(--text); }
 .step-sub { font-size: var(--fs-xs); color: var(--text-dim); margin-top: 2px; }
-
-.err-box {
-  font-family: var(--font-body); font-size: var(--fs-xs); color: var(--danger);
-  background: var(--danger-weak); border: 1px solid var(--danger-weak);
-  border-radius: 7px; padding: 9px 12px; margin-top: 8px;
-}
 </style>

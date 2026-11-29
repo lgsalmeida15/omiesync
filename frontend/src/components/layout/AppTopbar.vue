@@ -172,10 +172,11 @@ const grupoAtivo = computed(() => {
 @media (max-width: 767px)  { .topbar { padding: 0 var(--sp-4); } }
 
 .hamburger {
-  width: 38px; height: 38px; border-radius: 10px;
+  width: 28px; height: 28px; border-radius: var(--r-sm);
   border: 1px solid var(--border-strong); background: var(--surface-2);
+  box-shadow: 0 2px 0 var(--depth);
   cursor: pointer; display: none; align-items: center;
-  justify-content: center; flex-direction: column; gap: 4px; flex-shrink: 0;
+  justify-content: center; flex-direction: column; gap: 3px; flex-shrink: 0;
   transition: var(--transition);
 }
 .hamburger:hover { border-color: var(--primary); }
@@ -183,19 +184,22 @@ const grupoAtivo = computed(() => {
 
 @media (max-width: 768px) { .hamburger { display: flex; } }
 
+/* 15px/600 com tracking negativo, no lugar de 16px/700: a topbar encolheu
+   para 48px e um titulo pesado demais nao cabe mais sem apertar o resto. */
 .topbar-title {
-  font-size: var(--fs-md); font-weight: 700; flex-shrink: 0;
-  color: var(--text);
+  font-size: var(--fs-base); font-weight: 600; flex-shrink: 0;
+  letter-spacing: -.01em; color: var(--text);
 }
 .topbar-title span { color: var(--primary); margin-left: 6px; }
 
 .grupo-chip {
   display: flex; align-items: center; gap: 6px;
   flex-shrink: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  background: var(--surface-2);
+  height: 26px; padding: 0 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--r-sm);
+  background: var(--primary-weak);
+  box-shadow: 0 2px 0 var(--depth);
   max-width: 200px;
 }
 .grupo-dot {
@@ -203,8 +207,8 @@ const grupoAtivo = computed(() => {
   background: var(--primary); flex-shrink: 0;
 }
 .grupo-nome {
-  font-family: var(--font-body); font-size: var(--fs-xs);
-  letter-spacing: 0.5px; color: var(--text-muted);
+  font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600;
+  color: var(--primary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
@@ -217,15 +221,17 @@ const grupoAtivo = computed(() => {
 /* ── Botão de filtros ── */
 .filtro-btn {
   display: inline-flex; align-items: center; gap: 7px;
-  height: 34px; padding: 0 11px;
-  border: 1px solid var(--primary); border-radius: var(--r-sm);
-  background: var(--primary-weak); color: var(--primary);
+  height: 28px; padding: 0 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--text-muted);
+  box-shadow: 0 2px 0 var(--depth);
   font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
   cursor: pointer; transition: var(--transition);
 }
-.filtro-btn:hover { background: var(--primary); color: var(--text-oncolor); }
-.filtro-btn--on   { background: var(--primary); color: var(--text-oncolor); }
-.filtro-btn svg { width: 16px; height: 16px; }
+.filtro-btn:hover { border-color: var(--primary); color: var(--primary); }
+.filtro-btn--on   { background: var(--primary); border-color: var(--primary); color: var(--text-oncolor); box-shadow: 0 2px 0 var(--depth-primary); }
+.filtro-btn:active { transform: translateY(2px); box-shadow: none; }
+.filtro-btn svg { width: 15px; height: 15px; }
 .filtro-chv { font-size: var(--fs-xs); line-height: 1; transition: transform var(--transition); }
 .filtro-btn--on .filtro-chv { transform: rotate(180deg); }
 @media (max-width: 900px) { .filtro-txt { display: none; } }
@@ -237,20 +243,23 @@ const grupoAtivo = computed(() => {
 @media (max-width: 640px) { .sync-info { display: none; } }
 
 .theme-btn {
-  width: 38px; height: 38px; border-radius: 10px;
-  border: 1px solid var(--border-strong); background: var(--surface-2);
+  width: 28px; height: 28px; border-radius: var(--r-sm);
+  border: 1px solid var(--border); background: var(--surface);
+  box-shadow: 0 2px 0 var(--depth);
   cursor: pointer; display: flex; align-items: center; justify-content: center;
-  color: var(--text-muted); transition: var(--transition); flex-shrink: 0;
+  color: var(--text-dim); transition: var(--transition); flex-shrink: 0;
 }
+.theme-btn:active, .logout-btn:active { transform: translateY(2px); box-shadow: none; }
 .theme-btn:hover { border-color: var(--primary); color: var(--primary); }
-.theme-btn svg { width: 16px; height: 16px; }
+.theme-btn svg { width: 15px; height: 15px; }
 
 .logout-btn {
-  width: 38px; height: 38px; border-radius: 10px;
-  border: 1px solid var(--border-strong); background: var(--surface-2);
+  width: 28px; height: 28px; border-radius: var(--r-sm);
+  border: 1px solid var(--border); background: var(--surface);
+  box-shadow: 0 2px 0 var(--depth);
   cursor: pointer; display: flex; align-items: center; justify-content: center;
   color: var(--text-dim); transition: var(--transition); flex-shrink: 0;
 }
 .logout-btn:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-weak); }
-.logout-btn svg { width: 16px; height: 16px; }
+.logout-btn svg { width: 15px; height: 15px; }
 </style>

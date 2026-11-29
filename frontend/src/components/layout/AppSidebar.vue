@@ -195,25 +195,24 @@ const navSections = computed(() => {
   overflow: hidden;
 }
 
-.sidebar--expanded { width: var(--sidebar-w-expanded); box-shadow: 4px 0 40px rgba(0,0,0,0.25); }
+.sidebar--expanded { width: var(--sidebar-w-expanded); box-shadow: var(--shadow-lg); }
 
 @media (max-width: 768px) {
   .sidebar { transform: translateX(-100%); width: var(--sidebar-w-expanded) !important; }
-  .sidebar--mobile-open { transform: translateX(0); box-shadow: 4px 0 40px rgba(0,0,0,0.35); }
+  .sidebar--mobile-open { transform: translateX(0); box-shadow: var(--shadow-lg); }
 }
 
 .sidebar-top {
-  padding: 16px 0; border-bottom: 1px solid var(--border);
+  padding: 0 0 0 15px; border-bottom: 1px solid var(--border);
   display: flex; align-items: center;
-  min-height: 64px; flex-shrink: 0;
-  padding-left: 15px;
+  height: var(--topbar-h); flex-shrink: 0;
 }
 
 .logo-icon {
-  width: 34px; height: 34px; flex-shrink: 0;
+  width: 28px; height: 28px; flex-shrink: 0;
   display: grid; place-items: center;
 }
-.logo-icon .logo-marca { width: 34px; height: 34px; }
+.logo-icon .logo-marca { width: 28px; height: 28px; }
 /* A logo entra como MASCARA e nao como imagem: o PNG tem a forma no canal
    alfa, e a cor vem do token, entao a marca acompanha os dois temas com um
    arquivo so. O lilas claro do arquivo sobre o fundo claro ficaria invisivel. */
@@ -231,10 +230,10 @@ const navSections = computed(() => {
 .logo-letra { display: none; place-items: center; }
 @supports not ((mask-image: url('/logo-vision.png')) or (-webkit-mask-image: url('/logo-vision.png'))) {
   .logo-icon {
-    border-radius: 10px;
-    background: linear-gradient(135deg, var(--primary-line), var(--accent-line));
+    border-radius: var(--r-sm);
+    background: var(--primary);
     font-family: var(--font-body); font-size: var(--fs-md); font-weight: 700;
-    color: #fff; box-shadow: 0 2px 10px var(--primary-weak);
+    color: var(--text-oncolor); box-shadow: 0 2px 0 var(--depth-primary);
   }
 }
 
@@ -255,8 +254,9 @@ const navSections = computed(() => {
 .nav-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
 
 .nav-label {
-  font-family: var(--font-body); font-size: var(--fs-xs); letter-spacing: 2px; color: var(--text-dim);
-  padding: 8px 8px 4px; white-space: nowrap; overflow: hidden;
+  font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 500;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim);
+  padding: 12px 10px 4px; white-space: nowrap; overflow: hidden;
   opacity: 0; max-height: 0; transition: opacity 0.2s, max-height 0.2s;
 }
 .sidebar--expanded .nav-label,
@@ -264,45 +264,75 @@ const navSections = computed(() => {
 
 .nav-item {
   position: relative;
-  display: flex; align-items: center; padding: 0 8px; height: 42px;
-  border-radius: var(--r-sm); cursor: pointer; color: var(--text-muted);
-  transition: var(--transition); margin-bottom: 1px;
+  display: flex; align-items: center; padding: 0 10px 0 3px; height: 36px;
+  border-radius: var(--r-xs); cursor: pointer; color: var(--text-muted);
+  transition: var(--transition); margin-bottom: 2px;
   white-space: nowrap; overflow: hidden;
   text-decoration: none;
 }
-.nav-item:hover { background: var(--surface-2); color: var(--text); }
-/* Ativo por barra lateral + fundo fraco, como no padrão visual. A borda de 1px
-   que havia antes some: com a sidebar colapsada em 64px ela virava um retângulo
-   fechado em volta do ícone, pesado demais para um estado de navegação. */
-.nav-item.active { background: var(--sidebar-active); color: var(--primary); font-weight: 600; }
-.nav-item.active::before {
-  content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
-  width: 3px; height: 18px; border-radius: 0 3px 3px 0; background: var(--primary);
+.nav-item:hover { color: var(--text); }
+.nav-item:hover .nav-icon { border-color: var(--primary); }
+
+/*
+ * O item ativo NAO muda de fundo.
+ *
+ * Havia antes fundo fraco mais uma barrinha de 3px na borda esquerda: dois
+ * sinais para a mesma coisa, e com a barra colapsada em 64px a faixa colorida
+ * atravessava a largura toda. Aqui o unico sinal e o tile do icone, que fica
+ * solido na cor da marca. Em 64px continua legivel, porque o tile e justamente
+ * a parte que permanece visivel.
+ */
+.nav-item.active { color: var(--text); font-weight: 600; }
+.nav-item.active .nav-icon {
+  background: var(--primary);
+  border-color: var(--primary-hover);
+  color: var(--text-oncolor);
+  box-shadow: 0 2px 0 var(--depth-primary);
 }
 
-.nav-icon { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
-.nav-icon :deep(svg) { width: 20px; height: 20px; }
+/*
+ * Tile do icone: 30x30, borda hairline e sombra SOLIDA de 2px embaixo. E a
+ * sombra solida que da o efeito de tecla — um blur no lugar dela devolve a
+ * aparencia generica de card flutuante.
+ */
+.nav-icon {
+  width: 30px; height: 30px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--r-sm);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  color: var(--tile-icon);
+  box-shadow: 0 2px 0 var(--depth);
+  transition: var(--transition);
+}
+.nav-icon :deep(svg) { width: 16px; height: 16px; }
 
-.nav-text { font-size: var(--fs-sm); font-weight: 600; margin-left: 6px; opacity: 0; width: 0; transition: opacity 0.18s, width 0.18s; }
+.nav-text { font-size: var(--fs-sm); font-weight: 500; margin-left: 10px; opacity: 0; width: 0; transition: opacity 0.18s, width 0.18s; }
+.nav-item.active .nav-text { font-weight: 600; }
 .sidebar--expanded .nav-text,
 .sidebar--mobile-open .nav-text { opacity: 1; width: auto; }
 
-.sidebar-footer { padding: 16px 10px; border-top: 1px solid var(--border); flex-shrink: 0; }
+.sidebar-footer { padding: 10px; border-top: 1px solid var(--border); flex-shrink: 0; }
 
-.user-card { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: var(--surface-2); overflow: hidden; }
+.user-card {
+  display: flex; align-items: center; gap: 10px; padding: 7px;
+  border-radius: var(--r-sm); background: var(--primary-weak);
+  border: 1px solid var(--tile-border); box-shadow: 0 2px 0 var(--depth);
+  overflow: hidden;
+}
 
 .user-avatar {
-  width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-line));
+  width: 26px; height: 26px; flex-shrink: 0; border-radius: var(--r-pill);
+  background: var(--primary);
   display: flex; align-items: center; justify-content: center;
-  font-size: var(--fs-xs); font-weight: 800; color: var(--text-oncolor);
+  font-size: var(--fs-xs); font-weight: 700; color: var(--text-oncolor);
 }
 
 .user-info { opacity: 0; width: 0; overflow: hidden; transition: opacity 0.18s, width 0.18s; }
 .sidebar--expanded .user-info,
 .sidebar--mobile-open .user-info { opacity: 1; width: auto; }
 
-.user-name { font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.user-name { font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .user-role { font-family: var(--font-body); font-size: var(--fs-xs); color: var(--text-dim); }
 
 .user-contexto {
@@ -322,7 +352,7 @@ const navSections = computed(() => {
 
 .logout-mini {
   background: transparent; border: none; cursor: pointer;
-  color: var(--text-dim); padding: 4px; border-radius: 6px;
+  color: var(--text-dim); padding: 4px; border-radius: var(--r-xs);
   display: flex; align-items: center; justify-content: center;
   transition: var(--transition); opacity: 0; width: 0; overflow: hidden;
 }

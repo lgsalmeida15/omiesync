@@ -59,7 +59,7 @@ function onBackdrop() {
 .modal-box {
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r);
   box-shadow: var(--shadow-md);
   display: flex; flex-direction: column;
   max-height: calc(100vh - 48px);
@@ -73,18 +73,19 @@ function onBackdrop() {
 
 .modal-header {
   display: flex; align-items: flex-start; justify-content: space-between;
-  padding: 24px 28px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--divider);
   flex-shrink: 0;
 }
 
-.modal-title    { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+.modal-title    { font-size: var(--fs-base); font-weight: 600; color: var(--text); }
 .modal-subtitle { font-family: var(--font-body); font-size: var(--fs-xs); color: var(--text-dim); margin-top: 3px; }
 
 .modal-close {
   width: 28px; height: 28px;
-  border-radius: 7px; border: 1px solid var(--border-strong);
-  background: var(--surface-2); color: var(--text-dim); cursor: pointer;
+  border-radius: var(--r-sm); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-dim); cursor: pointer;
+  box-shadow: 0 2px 0 var(--depth);
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0; transition: var(--transition);
 }

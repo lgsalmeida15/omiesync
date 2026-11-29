@@ -86,8 +86,10 @@ function toggleSidebar() {
 @media (max-width: 1023px) { .appbar-filtros, .appbar-abas { padding: 0 var(--sp-5); } }
 @media (max-width: 767px)  { .appbar-filtros, .appbar-abas { padding: 0 var(--sp-4); } }
 
-.page-content { padding: var(--sp-6); }
-@media (max-width: 1023px) { .page-content { padding: var(--sp-5); } }
+/* A topbar encolheu de 60px para 48px; o conteudo respira um degrau a menos
+   no topo para que a pagina nao comece longe demais do cabecalho. */
+.page-content { padding: var(--sp-5) var(--sp-6) var(--sp-6); }
+@media (max-width: 1023px) { .page-content { padding: var(--sp-4) var(--sp-5) var(--sp-5); } }
 @media (max-width: 767px)  { .page-content { padding: var(--sp-4); } }
 
 .fade-page-enter-active, .fade-page-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }

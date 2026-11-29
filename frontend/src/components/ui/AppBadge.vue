@@ -15,7 +15,7 @@ withDefaults(defineProps<{
   font-family: var(--font-body);
   font-size: var(--fs-xs);
   padding: 3px 9px;
-  border-radius: 20px;
+  border-radius: var(--r-pill);
   font-weight: 500;
   display: inline-flex;
   align-items: center;

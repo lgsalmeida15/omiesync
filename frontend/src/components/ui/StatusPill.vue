@@ -38,7 +38,7 @@ const label   = computed(() => entry.value.label)
   align-items: center;
   gap: 5px;
   padding: 3px 9px;
-  border-radius: 20px;
+  border-radius: var(--r-pill);
   font-family: var(--font-body);
   font-size: var(--fs-xs);
   font-weight: 600;

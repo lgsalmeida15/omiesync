@@ -10,12 +10,18 @@ export default {
        * fixos (dark-bg, light-card, accent...) e NENHUM deles era usado em
        * lugar algum: era paleta duplicada que só podia divergir com o tempo.
        */
+      /*
+       * Uma família só, a mesma de --font-body.
+       *
+       * Aqui havia Inter e Space Grotesk, nenhuma das duas carregada em lugar
+       * nenhum do projeto: todo `font-sans`, `font-display` ou `font-mono` em
+       * uso caía calado no fallback system-ui. A família real é a Geist,
+       * auto-hospedada e importada em main.ts.
+       */
       fontFamily: {
-        sans:    ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
-        // 'mono' mantém o nome por causa das classes font-mono já em uso, mas
-        // passa a resolver para a fonte de números do design system.
-        mono:    ['Space Grotesk', 'system-ui', 'sans-serif'],
+        sans:    ['var(--font-body)'],
+        display: ['var(--font-body)'],
+        mono:    ['var(--font-body)'],
       },
       colors: {
         surface:  'var(--surface)',
@@ -48,6 +54,8 @@ export default {
       },
       borderRadius: {
         card: 'var(--r)',
+        item: 'var(--r-xs)',
+        control: 'var(--r-sm)',
       },
       boxShadow: {
         card: 'var(--shadow-md)',

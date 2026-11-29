@@ -137,35 +137,11 @@ onMounted(()=>{ loadUsuarios(); loadEmpresas() })
 <style scoped>
 .perm-grid{ }
 @media(max-width:900px){.perm-grid{grid-template-columns:1fr!important}}
-.table-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
-table{width:100%;border-collapse:collapse}
-th{font-family:var(--font-body);font-size: var(--fs-xs);letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);padding:11px 18px;text-align:left;background:var(--surface-2);border-bottom:1px solid var(--border)}
-td{padding:10px 18px;font-size: var(--fs-sm);color:var(--text);border-bottom:1px solid var(--border)}
-tr:last-child td{border-bottom:none}tr:hover td{background:var(--surface-2)}
-.user-row{display:flex;align-items:center;gap:10px;padding:11px 16px;cursor:pointer;border-bottom:1px solid var(--border);transition:var(--transition)}
+.user-row{display:flex;align-items:center;gap:10px;padding:11px 16px;cursor:pointer;border-bottom:1px solid var(--divider);transition:var(--transition)}
 .user-row:last-child{border-bottom:none}
 .user-row:hover{background:var(--surface-2)}
 .user-row.active{background:var(--primary-weak);border-left:2px solid var(--primary)}
-.u-avatar{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--primary),var(--primary-line));display:flex;align-items:center;justify-content:center;font-size: var(--fs-xs);font-weight:800;color:var(--text-oncolor);flex-shrink:0}
-.pill{display:inline-flex;padding:2px 9px;border-radius:20px;font-family:var(--font-body);font-size: var(--fs-xs);font-weight:600}
-.pill-blue{background:var(--primary-weak);color:var(--info)}.pill-gray{background:var(--surface-2);color:var(--text-dim)}
-.btn-primary{background:var(--primary);color:var(--text-oncolor);border:none;border-radius:8px;padding:8px 16px;font-size: var(--fs-sm);font-weight:600;cursor:pointer}
-.btn-primary:hover:not(:disabled){background:var(--primary-hover)}.btn-primary:disabled{opacity:0.5;cursor:not-allowed}
-.btn-danger{background:var(--danger-weak);color:var(--danger);border:1px solid var(--danger-weak);border-radius:6px;padding:4px 10px;font-size: var(--fs-xs);font-weight:600;cursor:pointer}
-.btn-ghost{background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border-strong);border-radius:8px;padding:6px 12px;font-size: var(--fs-xs);font-weight:600;cursor:pointer}
-.btn-ghost:hover{border-color:var(--primary);color:var(--primary)}
-.btn-close{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border-strong);border-radius:6px;width:28px;height:28px;cursor:pointer;font-size: var(--fs-base);display:flex;align-items:center;justify-content:center}
-.btn-close:hover{border-color:var(--danger);color:var(--danger)}
-.modal-overlay{position:fixed;inset:0;z-index:1000;background:var(--overlay);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:24px}
-.modal-box{background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow-md);width:100%;max-width:520px;display:flex;flex-direction:column}
-.modal-header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--border)}
-.modal-body{padding:24px;display:flex;flex-direction:column;gap:16px}
-.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
-.field{display:flex;flex-direction:column;gap:6px}
-label{font-family:var(--font-body);font-size: var(--fs-xs);color:var(--text-dim);letter-spacing:1.5px;text-transform:uppercase}
-.input-el{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;padding:9px 12px;font-size: var(--fs-sm);color:var(--text);outline:none}
-.input-el:focus{border-color:var(--primary)}
-.err-box{font-family:var(--font-body);font-size: var(--fs-xs);color:var(--danger);background:var(--danger-weak);border:1px solid var(--danger-weak);border-radius:7px;padding:9px 12px}
+.u-avatar{width:28px;height:28px;border-radius:var(--r-sm);background:var(--primary);display:flex;align-items:center;justify-content:center;font-size: var(--fs-xs);font-weight:800;color:var(--text-oncolor);flex-shrink:0}
 .spinner{width:24px;height:24px;border:2px solid var(--border-strong);border-top-color:var(--primary);border-radius:50%;animation:spin 0.7s linear infinite;margin:0 auto}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>

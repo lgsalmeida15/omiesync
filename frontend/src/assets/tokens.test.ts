@@ -126,8 +126,8 @@ describe('tokens: erradicação de cor fixa', () => {
   // arquivo é o único lugar sancionado para cor fixa — os fallbacks existem
   // justamente para o caso de o CSS não ter carregado, e sem eles o gráfico sai
   // preto. Subir por causa de um componente, não.
-  const TETO_HEX  = 23
-  const TETO_RGBA = 12
+  const TETO_HEX  = 22
+  const TETO_RGBA = 10
 
   const conta = (re: RegExp) => fontes.reduce((soma, arq) => {
     const texto = readFileSync(arq, 'utf8')
@@ -140,6 +140,19 @@ describe('tokens: erradicação de cor fixa', () => {
 
   it(`no máximo ${TETO_RGBA} rgb/rgba fora de tokens.css`, () => {
     expect(conta(/rgba?\(/g)).toBeLessThanOrEqual(TETO_RGBA)
+  })
+
+  /*
+   * Raio em px cru.
+   *
+   * Era o único eixo de token sem catraca, e o resultado se via: 145 valores
+   * crus contra 29 usos de var(--r*), com 6, 7, 8, 10, 11 e 20px convivendo.
+   * A migração visual derrubou para o número abaixo; daqui em diante ele só
+   * desce, como os tetos de cor.
+   */
+  const TETO_RAIO = 85
+  it(`no máximo ${TETO_RAIO} border-radius em px cru`, () => {
+    expect(conta(/border-radius:\s*\d+px/g)).toBeLessThanOrEqual(TETO_RAIO)
   })
 
   // Classes utilitárias do Tailwind com cor fixa (bg-white, text-gray-500...).

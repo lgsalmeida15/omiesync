@@ -76,7 +76,7 @@ const currentType  = computed(() => props.type === 'password' && showPassword.va
   align-items: center;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
-  border-radius: 11px;
+  border-radius: var(--r);
   transition: border-color 0.2s;
   overflow: hidden;
 }

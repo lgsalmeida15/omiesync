@@ -1278,9 +1278,10 @@ onBeforeUnmount(() => {
    altura é o recurso caro, e o rótulo em cima custava ~22px por filtro. */
 .fi {
   display: inline-flex; align-items: center; gap: 7px;
-  height: 34px; padding: 0 11px; flex-shrink: 0;
-  border: 1px solid var(--border); border-radius: var(--r-sm);
-  background: var(--surface);
+  height: 32px; padding: 0 10px; flex-shrink: 0;
+  border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+  background: var(--surface-2);
+  box-shadow: 0 2px 0 var(--depth);
   transition: border-color var(--transition), background var(--transition);
 }
 .fi:hover { border-color: var(--primary); background: var(--surface-2); }
@@ -1334,7 +1335,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   box-shadow: 0 8px 32px rgba(0,0,0,0.4);
   z-index: 9999;
   padding: 4px 0;
@@ -1350,7 +1351,7 @@ onBeforeUnmount(() => {
 .fd-acao {
   flex: 1;
   background: var(--surface-2); color: var(--text-muted);
-  border: 1px solid var(--border-strong); border-radius: 6px;
+  border: 1px solid var(--border-strong); border-radius: var(--r-xs);
   padding: 4px 8px;
   font-family: var(--font-body); font-size: var(--fs-xs); letter-spacing: 0.5px;
   cursor: pointer; transition: var(--transition); white-space: nowrap;
