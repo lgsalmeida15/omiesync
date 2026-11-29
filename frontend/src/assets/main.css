@@ -210,6 +210,21 @@
   /* textarea e select multiplo nao cabem em 32px fixos. */
   textarea.input-el, select[multiple].input-el { height: auto; padding: 8px 10px; }
 
+  /*
+   * A lista aberta de um <select> e desenhada pelo sistema, e no Windows ela
+   * HERDA background e color do proprio select. Onde o select e transparente
+   * — a barra de filtros do Dashboard, por exemplo — a opcao vinha com fundo
+   * transparente sobre o popup escuro e texto escuro por cima: ilegivel.
+   *
+   * Global, e em `option` puro, porque a lista nao e alcancada por CSS scoped
+   * de componente e o defeito atingia todas as telas com select.
+   */
+  option, optgroup {
+    background-color: var(--surface);
+    color: var(--text);
+  }
+  option:disabled { color: var(--text-dim); }
+
   .err {
     font-family: var(--font-body);
     font-size: var(--fs-xs);

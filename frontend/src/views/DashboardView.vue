@@ -1294,7 +1294,12 @@ onBeforeUnmount(() => {
   transition: border-color var(--transition), background var(--transition);
 }
 .fi:hover { border-color: var(--primary); background: var(--surface-2); }
-.fi--grow { flex: 1; min-width: 150px; }
+/* O chip de busca precisa caber o rotulo CLIENTE / FORNECEDOR E o campo. Com
+   min-width de 150px o rotulo (nowrap) consumia a largura toda e o input
+   encolhia a quase zero — dava para focar, mas nao para ler o que se digitava.
+   A base de 300px e o piso do proprio input garantem o campo utilizavel. */
+.fi--grow { flex: 1 0 300px; min-width: 300px; }
+.fi--grow .fi-input { flex: 1 1 auto; width: 100%; min-width: 120px; }
 
 .fi-label {
   font-size: var(--fs-xs);
@@ -1396,19 +1401,27 @@ onBeforeUnmount(() => {
 .chk-item--click { user-select: none; }
 .chk-item--click:hover { background: var(--surface-2); color: var(--primary); }
 
+/* Quadrado de 32px, a mesma altura dos chips de filtro ao lado. Antes tinha
+   28px de altura, largura dada pelo padding e align-self:flex-end, e por isso
+   ficava menor e desalinhado no fim da faixa. */
 .fi-clear {
-  padding: 4px 8px;
-  height: 28px;
-  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text-dim);
   cursor: pointer;
-  font-size: var(--fs-xs);
-  align-self: flex-end;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  box-shadow: 0 2px 0 var(--depth);
   flex-shrink: 0;
   transition: var(--transition);
 }
+.fi-clear:active { transform: translateY(2px); box-shadow: none; }
 .fi-clear:hover { border-color: var(--danger); color: var(--danger); }
 
 /* ── Estados ───────────────────────────────────────────────────────────── */
