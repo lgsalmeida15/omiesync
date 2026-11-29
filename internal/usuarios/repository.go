@@ -27,6 +27,8 @@ type Repository interface {
 	RoleNoGrupo(ctx context.Context, usuarioID, grupoID string) (string, error)
 	Update(ctx context.Context, id, grupoID, nome, role string, ativo bool) (*Usuario, error)
 	UpdatePassword(ctx context.Context, id, passwordHash string) error
+	RemoveDoGrupo(ctx context.Context, usuarioID, grupoID string) error
+	CountGrupos(ctx context.Context, usuarioID string) (int64, error)
 	SoftDelete(ctx context.Context, id string) error
 }
 
@@ -279,6 +281,78 @@ func (r *repository) UpdatePassword(ctx context.Context, id, passwordHash string
 		return fmt.Errorf("usuarios.repository.UpdatePassword: %w", err)
 	}
 	return nil
+}
+
+/*
+RemoveDoGrupo desfaz o vinculo usuario x grupo, sem tocar no cadastro.
+
+Alem de apagar a linha da junction, zera a coluna legada _etl.usuarios.grupo_id
+quando ela aponta para este mesmo grupo: listLegacy e countLegacy ainda leem
+dessa coluna em bancos com a 000023 pendente, e sem a limpeza o usuario
+continuaria aparecendo na lista do grupo de onde acabou de sair.
+
+As duas escritas vao na mesma transacao — remover de uma fonte e nao da outra
+deixaria as duas leituras discordando.
+*/
+func (r *repository) RemoveDoGrupo(ctx context.Context, usuarioID, grupoID string) error {
+	var uid, gid pgtype.UUID
+	if err := uid.Scan(usuarioID); err != nil {
+		return fmt.Errorf("usuarios.repository.RemoveDoGrupo scan usuario_id: %w", err)
+	}
+	if err := gid.Scan(grupoID); err != nil {
+		return fmt.Errorf("usuarios.repository.RemoveDoGrupo scan grupo_id: %w", err)
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("usuarios.repository.RemoveDoGrupo begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := sqlcgen.New(tx)
+	if err := q.DeleteUsuarioGrupo(ctx, sqlcgen.DeleteUsuarioGrupoParams{UsuarioID: uid, GrupoID: gid}); err != nil {
+		if !isUndefinedTable(err) {
+			return fmt.Errorf("usuarios.repository.RemoveDoGrupo: %w", err)
+		}
+		// Banco com a 000023 pendente: so existe a coluna legada.
+	}
+
+	const qLegacy = `
+		UPDATE _etl.usuarios
+		SET grupo_id = NULL, updated_at = NOW()
+		WHERE id = $1::uuid AND grupo_id = $2::uuid`
+	if _, err := tx.Exec(ctx, qLegacy, usuarioID, grupoID); err != nil {
+		return fmt.Errorf("usuarios.repository.RemoveDoGrupo limpar grupo_id legado: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("usuarios.repository.RemoveDoGrupo commit: %w", err)
+	}
+	return nil
+}
+
+// CountGrupos conta a quantos grupos o usuario pertence. Serve para barrar a
+// saida do ultimo grupo, que deixaria o cadastro sem nenhum caminho de login.
+func (r *repository) CountGrupos(ctx context.Context, usuarioID string) (int64, error) {
+	const q = `SELECT COUNT(*) FROM _etl.usuario_grupos WHERE usuario_id = $1::uuid`
+	var n int64
+	if err := r.pool.QueryRow(ctx, q, usuarioID).Scan(&n); err != nil {
+		if isUndefinedTable(err) {
+			// Sem a junction, o vinculo e a coluna legada: no maximo um grupo.
+			return r.countGruposLegacy(ctx, usuarioID)
+		}
+		return 0, fmt.Errorf("usuarios.repository.CountGrupos: %w", err)
+	}
+	return n, nil
+}
+
+func (r *repository) countGruposLegacy(ctx context.Context, usuarioID string) (int64, error) {
+	const q = `SELECT COUNT(*) FROM _etl.usuarios WHERE id = $1::uuid AND grupo_id IS NOT NULL`
+	var n int64
+	if err := r.pool.QueryRow(ctx, q, usuarioID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("usuarios.repository.countGruposLegacy: %w", err)
+	}
+	return n, nil
 }
 
 func (r *repository) SoftDelete(ctx context.Context, id string) error {

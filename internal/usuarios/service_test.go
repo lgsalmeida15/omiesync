@@ -14,6 +14,10 @@ type mockRepo struct {
 	total       int64
 	err         error
 	roleNoGrupo string
+
+	vinculado  bool
+	nGrupos    int64
+	removidoDe []string
 }
 
 func (m *mockRepo) Insert(_ context.Context, grupoID, nome, email, _, role string) (*Usuario, error) {
@@ -42,7 +46,17 @@ func (m *mockRepo) GetByEmail(_ context.Context, _ string) (*Usuario, error) {
 	return m.usuario, m.err
 }
 func (m *mockRepo) HasGrupoVinculo(_ context.Context, _, _ string) (bool, error) {
-	return false, m.err
+	return m.vinculado, m.err
+}
+func (m *mockRepo) CountGrupos(_ context.Context, _ string) (int64, error) {
+	return m.nGrupos, m.err
+}
+func (m *mockRepo) RemoveDoGrupo(_ context.Context, usuarioID, grupoID string) error {
+	if m.err != nil {
+		return m.err
+	}
+	m.removidoDe = append(m.removidoDe, usuarioID+"/"+grupoID)
+	return nil
 }
 func (m *mockRepo) RoleNoGrupo(_ context.Context, _, _ string) (string, error) {
 	return m.roleNoGrupo, nil
@@ -302,4 +316,55 @@ func TestService_RevogaSessoes(t *testing.T) {
 			t.Fatalf("Update deveria concluir: %v", err)
 		}
 	})
+}
+
+/*
+A regressao que originou estes testes: remover alguem de um grupo apagava o
+cadastro dele da plataforma, inclusive dos grupos de outros clientes.
+*/
+func TestService_RemoveDoGrupo_RemoveApenasOVinculo(t *testing.T) {
+	repo := &mockRepo{usuario: activeUser(), vinculado: true, nGrupos: 2}
+	svc := NewService(repo, nil)
+
+	if err := svc.RemoveDoGrupo(context.Background(), "u1", "g1"); err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	if len(repo.removidoDe) != 1 || repo.removidoDe[0] != "u1/g1" {
+		t.Fatalf("vínculo removido incorretamente: %v", repo.removidoDe)
+	}
+}
+
+func TestService_RemoveDoGrupo_UltimoGrupoRetornaConflict(t *testing.T) {
+	repo := &mockRepo{usuario: activeUser(), vinculado: true, nGrupos: 1}
+	svc := NewService(repo, nil)
+
+	err := svc.RemoveDoGrupo(context.Background(), "u1", "g1")
+	ae, ok := apperror.IsAppError(err)
+	if !ok || ae.Code != 409 {
+		t.Fatalf("esperava 409, veio %v", err)
+	}
+	if len(repo.removidoDe) != 0 {
+		t.Fatalf("não deveria ter removido nada: %v", repo.removidoDe)
+	}
+}
+
+func TestService_RemoveDoGrupo_SemVinculoRetornaNotFound(t *testing.T) {
+	repo := &mockRepo{usuario: activeUser(), vinculado: false, nGrupos: 3}
+	svc := NewService(repo, nil)
+
+	err := svc.RemoveDoGrupo(context.Background(), "u1", "g9")
+	ae, ok := apperror.IsAppError(err)
+	if !ok || ae.Code != 404 {
+		t.Fatalf("esperava 404, veio %v", err)
+	}
+}
+
+func TestService_RemoveDoGrupo_UsuarioInexistente(t *testing.T) {
+	svc := NewService(&mockRepo{}, nil)
+
+	err := svc.RemoveDoGrupo(context.Background(), "u404", "g1")
+	ae, ok := apperror.IsAppError(err)
+	if !ok || ae.Code != 404 {
+		t.Fatalf("esperava 404, veio %v", err)
+	}
 }

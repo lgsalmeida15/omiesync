@@ -33,7 +33,8 @@
               <td style="text-align:right;white-space:nowrap">
                 <button class="btn-ghost" @click="openPwd(u)" style="margin-right:6px;font-size: var(--fs-xs)">Senha</button>
                 <button class="btn-ghost" @click="openEdit(u)" style="margin-right:6px">Editar</button>
-                <button class="btn-danger" @click="confirmDel(u)">Excluir</button>
+                <button class="btn-ghost" @click="confirmDel(u)" style="margin-right:6px">Remover do grupo</button>
+                <button v-if="auth.isAdminGlobal" class="btn-danger" @click="confirmExcluir(u)">Excluir</button>
               </td>
             </tr>
           </tbody>
@@ -78,15 +79,29 @@
       </div>
     </div>
 
-    <!-- Confirm delete -->
+    <!-- Confirmar remocao do grupo -->
     <div v-if="showConfirm" class="modal-overlay" @mousedown.self="showConfirm=false">
-      <div class="modal-box" style="max-width:420px">
-        <div class="modal-header"><span style="font-size: var(--fs-md);font-weight:700">Confirmar exclusao</span><button @click="showConfirm=false" class="btn-close">x</button></div>
+      <div class="modal-box" style="max-width:460px">
+        <div class="modal-header"><span style="font-size: var(--fs-md);font-weight:700">Remover do grupo</span><button @click="showConfirm=false" class="btn-close">x</button></div>
         <div class="modal-body">
-          <p style="font-size: var(--fs-sm);color:var(--text-muted)">Excluir usuario <strong style="color:var(--text)">{{ delTarget?.nome }}</strong>?</p>
+          <p style="font-size: var(--fs-sm);color:var(--text-muted)">Remover <strong style="color:var(--text)">{{ delTarget?.nome }}</strong> deste grupo?</p>
+          <p style="font-size: var(--fs-xs);color:var(--text-dim)">O cadastro continua existindo e o acesso aos demais grupos e mantido.</p>
           <p v-if="delErr" class="err-box" style="margin-top:10px">{{ delErr }}</p>
         </div>
-        <div class="modal-footer"><button class="btn-ghost" @click="showConfirm=false">Cancelar</button><button class="btn-danger" :disabled="deleting" @click="doDelete">{{ deleting?"...":"Excluir" }}</button></div>
+        <div class="modal-footer"><button class="btn-ghost" @click="showConfirm=false">Cancelar</button><button class="btn-danger" :disabled="deleting" @click="doRemoverDoGrupo">{{ deleting?"...":"Remover" }}</button></div>
+      </div>
+    </div>
+
+    <!-- Confirmar exclusao da plataforma (admin_global) -->
+    <div v-if="showExcluir" class="modal-overlay" @mousedown.self="showExcluir=false">
+      <div class="modal-box" style="max-width:460px">
+        <div class="modal-header"><span style="font-size: var(--fs-md);font-weight:700">Excluir da plataforma</span><button @click="showExcluir=false" class="btn-close">x</button></div>
+        <div class="modal-body">
+          <p style="font-size: var(--fs-sm);color:var(--text-muted)">Excluir <strong style="color:var(--text)">{{ excluirTarget?.nome }}</strong> da plataforma?</p>
+          <p style="font-size: var(--fs-xs);color:var(--danger)">O usuario perde acesso a TODOS os grupos e nao consegue mais entrar. Esta acao nao e desfeita pela interface.</p>
+          <p v-if="excluirErr" class="err-box" style="margin-top:10px">{{ excluirErr }}</p>
+        </div>
+        <div class="modal-footer"><button class="btn-ghost" @click="showExcluir=false">Cancelar</button><button class="btn-danger" :disabled="excluindo" @click="doExcluir">{{ excluindo?"...":"Excluir" }}</button></div>
       </div>
     </div>
   </div>
@@ -96,6 +111,7 @@
 import { ref, computed, onMounted } from "vue"
 import { useAuthStore } from "@/stores/auth"
 import api from "@/api/client"
+import { usuariosApi } from "@/api/usuarios"
 import { papeisAtribuiveis, rotuloPapel } from "@/utils/papeis"
 interface Usuario { id:string;nome:string;email:string;role:string;ativo:boolean;created_at:string }
 const auth = useAuthStore()
@@ -109,12 +125,12 @@ async function loadGrupos() {
 }
 const usuarios = ref<Usuario[]>([])
 const loading=ref(false); const error=ref("")
-const showModal=ref(false); const showPwd=ref(false); const showConfirm=ref(false)
-const editing=ref<Usuario|null>(null); const pwdTarget=ref<Usuario|null>(null); const delTarget=ref<Usuario|null>(null)
+const showModal=ref(false); const showPwd=ref(false); const showConfirm=ref(false); const showExcluir=ref(false)
+const editing=ref<Usuario|null>(null); const pwdTarget=ref<Usuario|null>(null); const delTarget=ref<Usuario|null>(null); const excluirTarget=ref<Usuario|null>(null)
 const form=ref({nome:"",email:"",password:"",role:"viewer",ativo:true})
 const fe=ref({nome:"",email:"",password:""})
-const saveErr=ref(""); const pwdErr=ref(""); const delErr=ref("")
-const saving=ref(false); const savingPwd=ref(false); const deleting=ref(false)
+const saveErr=ref(""); const pwdErr=ref(""); const delErr=ref(""); const excluirErr=ref("")
+const saving=ref(false); const savingPwd=ref(false); const deleting=ref(false); const excluindo=ref(false)
 const successMsg=ref("")
 const pwd=ref({p1:"",p2:""})
 // Admin Global saiu do seletor: era conceder, por uma rota de grupo, o papel que
@@ -131,6 +147,7 @@ function openCreate(){editing.value=null;form.value={nome:"",email:"",password:"
 function openEdit(u:Usuario){editing.value=u;form.value={nome:u.nome,email:u.email,password:"",role:u.role,ativo:u.ativo};fe.value={nome:"",email:"",password:""};saveErr.value="";showModal.value=true}
 function openPwd(u:Usuario){pwdTarget.value=u;pwd.value={p1:"",p2:""};pwdErr.value="";showPwd.value=true}
 function confirmDel(u:Usuario){delTarget.value=u;delErr.value="";showConfirm.value=true}
+function confirmExcluir(u:Usuario){excluirTarget.value=u;excluirErr.value="";showExcluir.value=true}
 async function save() {
   fe.value={nome:"",email:"",password:""}; saveErr.value=""; successMsg.value=""
   if(!form.value.nome.trim()){fe.value.nome="Obrigatorio";return}
@@ -159,11 +176,19 @@ async function savePwd() {
   try { await api.put(`/admin/grupos/${grupoId.value}/usuarios/${pwdTarget.value!.id}/password`,{password:pwd.value.p1}); showPwd.value=false }
   catch(e:any){pwdErr.value=e?.response?.data?.message??"Erro"} finally{savingPwd.value=false}
 }
-async function doDelete() {
+// Remove so o vinculo com o grupo. O 409 do ultimo grupo volta com a mensagem
+// da API e e mostrado no proprio modal.
+async function doRemoverDoGrupo() {
   if(!delTarget.value) return
   deleting.value=true; delErr.value=""
-  try { await api.delete(`/admin/grupos/${grupoId.value}/usuarios/${delTarget.value.id}`); showConfirm.value=false; await load() }
+  try { await usuariosApi.removerDoGrupo(grupoId.value, delTarget.value.id); showConfirm.value=false; await load() }
   catch(e:any){delErr.value=e?.response?.data?.message??"Erro"} finally{deleting.value=false}
+}
+async function doExcluir() {
+  if(!excluirTarget.value) return
+  excluindo.value=true; excluirErr.value=""
+  try { await usuariosApi.excluirDaPlataforma(excluirTarget.value.id); showExcluir.value=false; await load() }
+  catch(e:any){excluirErr.value=e?.response?.data?.message??"Erro"} finally{excluindo.value=false}
 }
 function roleCls(r:string){return r==="admin_global"?"pill-accent":r==="admin_grupo"?"pill-blue":"pill-gray"}
 function fmt(d:string){return d?new Date(d).toLocaleDateString("pt-BR"):"-"}

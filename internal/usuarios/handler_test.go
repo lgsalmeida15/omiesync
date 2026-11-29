@@ -41,6 +41,8 @@ func (m *mockSvc) UpdatePassword(_ context.Context, _ string, _ UpdatePasswordRe
 }
 func (m *mockSvc) Delete(_ context.Context, _ string) error { return m.err }
 
+func (m *mockSvc) RemoveDoGrupo(_ context.Context, _, _ string) error { return m.err }
+
 func newTestHandler(svc Service) *Handler {
 	return NewHandler(svc, auth.NewJWTService(testJWTSecret), nil)
 }

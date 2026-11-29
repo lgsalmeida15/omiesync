@@ -38,7 +38,25 @@ func (h *Handler) Routes() http.Handler {
 	r.Get("/{usuarioID}", h.GetByID)
 	r.Put("/{usuarioID}", h.Update)
 	r.Put("/{usuarioID}/password", h.UpdatePassword)
-	r.Delete("/{usuarioID}", h.Delete)
+	r.Delete("/{usuarioID}", h.RemoveDoGrupo)
+
+	return r
+}
+
+/*
+RoutesGlobais monta /admin/usuarios, fora do escopo de grupo.
+
+Apagar o cadastro de alguem da plataforma e uma acao global: o usuario pode
+pertencer a grupos de varios clientes. Por isso ela nao mora sob
+/admin/grupos/{grupoID} e e restrita a admin_global — um admin de um cliente
+nao decide o acesso de outro.
+*/
+func (h *Handler) RoutesGlobais() http.Handler {
+	r := chi.NewRouter()
+	r.Use(auth.RequireAuth(h.jwtSvc))
+	r.Use(auth.RequireRole("admin_global"))
+
+	r.Delete("/{usuarioID}", h.DeleteGlobal)
 
 	return r
 }
@@ -144,7 +162,24 @@ func (h *Handler) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 	response.NoContent(w)
 }
 
-func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+// RemoveDoGrupo desvincula o usuário do grupo da URL. Não apaga o cadastro.
+func (h *Handler) RemoveDoGrupo(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "usuarioID")
+	grupoID := chi.URLParam(r, "grupoID")
+
+	if err := h.svc.RemoveDoGrupo(r.Context(), id, grupoID); err != nil {
+		if ae, ok := apperror.IsAppError(err); ok {
+			response.FromAppError(w, ae)
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "erro ao remover usuário do grupo", err)
+		return
+	}
+	response.NoContent(w)
+}
+
+// DeleteGlobal apaga o cadastro do usuário da plataforma (soft delete).
+func (h *Handler) DeleteGlobal(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "usuarioID")
 
 	if err := h.svc.Delete(r.Context(), id); err != nil {

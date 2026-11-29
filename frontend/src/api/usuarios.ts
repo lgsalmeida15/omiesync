@@ -31,6 +31,11 @@ export const usuariosApi = {
   updatePassword: (grupoId: string, usuarioId: string, payload: { password: string }) =>
     api.put(`/admin/grupos/${grupoId}/usuarios/${usuarioId}/password`, payload),
 
-  delete: (grupoId: string, usuarioId: string) =>
-    api.delete(`/admin/grupos/${grupoId}/usuarios/${usuarioId}`)
+  // Desfaz o vínculo com o grupo. O cadastro continua existindo.
+  removerDoGrupo: (grupoId: string, usuarioId: string) =>
+    api.delete(`/admin/grupos/${grupoId}/usuarios/${usuarioId}`),
+
+  // Apaga o cadastro da plataforma inteira. Só admin_global.
+  excluirDaPlataforma: (usuarioId: string) =>
+    api.delete(`/admin/usuarios/${usuarioId}`)
 }

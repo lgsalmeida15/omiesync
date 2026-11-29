@@ -378,6 +378,8 @@ func (r *nullUsuariosRepo) RoleNoGrupo(_ context.Context, _, _ string) (string, 
 func (r *nullUsuariosRepo) UpdatePassword(_ context.Context, _, _ string) error        { return nil }
 func (r *nullUsuariosRepo) SoftDelete(_ context.Context, _ string) error               { return nil }
 func (r *nullUsuariosRepo) InsertGrupoVinculo(_ context.Context, _, _, _ string) error { return nil }
+func (r *nullUsuariosRepo) RemoveDoGrupo(_ context.Context, _, _ string) error         { return nil }
+func (r *nullUsuariosRepo) CountGrupos(_ context.Context, _ string) (int64, error)     { return 0, nil }
 
 type nullPermissoesRepo struct{}
 

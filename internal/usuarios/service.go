@@ -17,6 +17,7 @@ type Service interface {
 	List(ctx context.Context, params ListParams) ([]*Usuario, int64, error)
 	Update(ctx context.Context, id, grupoID string, req UpdateRequest) (*Usuario, error)
 	UpdatePassword(ctx context.Context, id string, req UpdatePasswordRequest) error
+	RemoveDoGrupo(ctx context.Context, usuarioID, grupoID string) error
 	Delete(ctx context.Context, id string) error
 }
 
@@ -209,6 +210,47 @@ func (s *service) UpdatePassword(ctx context.Context, id string, req UpdatePassw
 	// Trocar a senha de alguem sem derrubar as sessoes dele nao tira ninguem de
 	// dentro: quem estava logado com a senha antiga continua ate sete dias.
 	s.revogarSessoes(ctx, id)
+	return nil
+}
+
+/*
+RemoveDoGrupo tira o usuario de um grupo. Nao apaga o cadastro.
+
+Antes daqui, a rota DELETE /admin/grupos/{grupoID}/usuarios/{usuarioID}
+descartava o grupoID e chamava Delete — o usuario sumia da plataforma inteira,
+inclusive dos grupos de outros clientes de que ele participasse.
+
+Sair do ultimo grupo e barrado com 409: o cadastro continuaria existindo mas
+sem nenhum grupo para entrar, e so um admin_global conseguiria resgata-lo.
+Quem quer de fato apagar o usuario usa Delete, em rota propria.
+*/
+func (s *service) RemoveDoGrupo(ctx context.Context, usuarioID, grupoID string) error {
+	if _, err := s.repo.GetByID(ctx, usuarioID); err != nil {
+		return apperror.NotFound("usuário não encontrado")
+	}
+
+	vinculado, err := s.repo.HasGrupoVinculo(ctx, usuarioID, grupoID)
+	if err != nil {
+		return fmt.Errorf("usuarios.service.RemoveDoGrupo verificar vínculo: %w", err)
+	}
+	if !vinculado {
+		return apperror.NotFound("usuário não pertence a este grupo")
+	}
+
+	total, err := s.repo.CountGrupos(ctx, usuarioID)
+	if err != nil {
+		return fmt.Errorf("usuarios.service.RemoveDoGrupo contar grupos: %w", err)
+	}
+	if total <= 1 {
+		return apperror.Conflict("usuário pertence apenas a este grupo; para removê-lo da plataforma use a exclusão de usuário")
+	}
+
+	if err := s.repo.RemoveDoGrupo(ctx, usuarioID, grupoID); err != nil {
+		return fmt.Errorf("usuarios.service.RemoveDoGrupo: %w", err)
+	}
+	// O JWT carrega grupo_id. Sem revogar, a sessao aberta continuaria operando
+	// dentro do grupo de onde o usuario acabou de sair.
+	s.revogarSessoes(ctx, usuarioID)
 	return nil
 }
 

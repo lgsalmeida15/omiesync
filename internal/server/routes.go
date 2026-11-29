@@ -103,6 +103,8 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Mount("/admin/grupos/{grupoID}/empresas", deps.EmpresasHandler.Routes())
 	r.Mount("/sync", deps.SyncHandler.Routes())
 	r.Mount("/admin/grupos/{grupoID}/usuarios", deps.UsuariosHandler.Routes())
+	// Exclusao do cadastro da plataforma — global, so admin_global.
+	r.Mount("/admin/usuarios", deps.UsuariosHandler.RoutesGlobais())
 	r.Mount("/admin/permissoes", deps.PermissoesHandler.Routes())
 	r.Mount("/admin/omie-config", deps.OmieConfigHandler.Routes())
 	r.Mount("/admin/ia-config", deps.IAConfigHandler.Routes())
