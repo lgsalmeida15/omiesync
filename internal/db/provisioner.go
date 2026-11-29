@@ -38,8 +38,11 @@ import (
 //	v14 — coluna grupo_financeiro: Transferência deixa de ficar diluída em
 //	      receita/despesa e vira um 3º grupo próprio, com categoria final sintética
 //	      por direção ("Entrada de Transferência" / "Saída de Transferência").
+//	v15 — dia corrente passa a somar realizado (mov) + previsto ainda não baixado
+//	      (ext), deduplicado por título via CTE titulos_baixados_hoje. Antes o dia
+//	      era futuro puro e a baixa do próprio dia não entrava em nenhum dos ramos.
 //	      Recria as duas matvw.
-const CurrentSchemaVersion = 14
+const CurrentSchemaVersion = 15
 
 // Provisioner cria e inicializa schemas de tenant.
 type Provisioner struct {
@@ -526,6 +529,24 @@ BEGIN
 END
 $$`, "'"+schemaName+"'", safe),
 
+		// Auto-upgrade v15: dia corrente soma realizado + previsto não baixado. Recria
+		// as que ainda tratam o dia como futuro puro. O marcador é a ausência da CTE
+		// titulos_baixados_hoje na definição atual.
+		fmt.Sprintf(`DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_matviews
+               WHERE schemaname = %[1]s AND matviewname = 'matvw_gerencial_ano_corrente'
+                 AND definition NOT LIKE '%%titulos_baixados_hoje%%') THEN
+        DROP MATERIALIZED VIEW %[2]s.matvw_gerencial_ano_corrente CASCADE;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_matviews
+               WHERE schemaname = %[1]s AND matviewname = 'matvw_gerencial_historico'
+                 AND definition NOT LIKE '%%titulos_baixados_hoje%%') THEN
+        DROP MATERIALIZED VIEW %[2]s.matvw_gerencial_historico CASCADE;
+    END IF;
+END
+$$`, "'"+schemaName+"'", safe),
+
 		// ── View: ano corrente + previsões futuras ────────────────────────────────
 		// Filtro: ano >= ano atual (captura previsões de extrato para anos futuros).
 		// REFRESH: após todo sync (incremental e full) — dataset pequeno, rápido.
@@ -728,6 +749,26 @@ ctr_distribuicao AS (
     ) dep_todas
     ORDER BY empresa_id, numero_contrato, codigo_departamento
 ),
+-- Títulos já baixados HOJE. Existe só para o dia corrente, que é o único em que
+-- realizado e previsto convivem: o dia tem provisões que já foram processadas e
+-- outras que ainda não, e o usuário precisa da soma das duas.
+--
+-- Defensiva de propósito. Não foi possível confirmar em produção se o Omie tira a
+-- provisão do extrato quando o título é baixado (o teste caiu num domingo, sem
+-- movimento nenhum). Se tirar, este LEFT JOIN não casa nada e é inócuo; se não
+-- tirar, é ele que impede a dupla contagem. Correto nos dois casos.
+--
+-- DISTINCT + LEFT JOIN, e não NOT EXISTS correlacionado, pelo mesmo motivo de
+-- cp_distribuicao: o Postgres não indexa CTE, e o correlacionado viraria laço
+-- aninhado varrendo a CTE inteira por linha de movimento.
+titulos_baixados_hoje AS (
+    SELECT DISTINCT empresa_id, codigo_titulo
+    FROM movimentos_unificados
+    WHERE mov_ou_extrato = 'mov'
+      AND codigo_titulo IS NOT NULL
+      AND codigo_titulo <> ''
+      AND TO_DATE(NULLIF(data_pagamento,''), 'DD/MM/YYYY') = CURRENT_DATE
+),
 movimentos_processados AS (
     SELECT
         m.*,
@@ -781,11 +822,26 @@ movimentos_processados AS (
         -- Fronteira temporal: passado vem do realizado (mov), futuro vem do previsto
         -- (ext). Sem isso, um pagamento agendado com data futura no mov somaria em
         -- duplicidade com a provisão correspondente do extrato.
+        --
+        -- O DIA CORRENTE é a exceção, e vem dos dois ramos. Antes ele era tratado
+        -- como futuro puro (mov < hoje, ext >= hoje): uma baixa feita hoje não era
+        -- elegível por nenhum dos dois lados — tinha saído do previsto e ainda não
+        -- valia como passado — e só reaparecia no dia seguinte. Agora o dia soma o
+        -- que já foi processado (mov) com o que ainda não foi (ext), e a provisão
+        -- de hoje só entra se o título não tiver sido baixado hoje.
+        --
+        -- Limites conhecidos, a verificar com movimento real em dia útil:
+        --   · lançamento sem título (tarifa, transferência, avulso) não tem chave
+        --     para casar — se a provisão sobreviver à baixa, duplica no dia;
+        --   · baixa parcial exclui a provisão inteira, subestimando o saldo aberto.
         CASE
             WHEN m.mov_ou_extrato = 'mov'
-             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') <  CURRENT_DATE THEN 1
+             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') <= CURRENT_DATE THEN 1
             WHEN m.mov_ou_extrato = 'ext'
-             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') >= CURRENT_DATE THEN 1
+             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') >  CURRENT_DATE THEN 1
+            WHEN m.mov_ou_extrato = 'ext'
+             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') =  CURRENT_DATE
+             AND bh.codigo_titulo IS NULL                                           THEN 1
             ELSE 0
         END                                            AS considerar_mov_ext,
         -- O extrato traz cDesCategoria e cRazCliente prontos; servem de fallback
@@ -828,6 +884,10 @@ movimentos_processados AS (
     -- cp_distribuicao já vem deduplicada por (empresa, título), então este join
     -- não multiplica linhas. Hash join, não laço aninhado.
     LEFT JOIN cp_distribuicao d    ON m.codigo_titulo = d.id   AND m.empresa_id = d.empresa_id
+    -- Deduplicação do dia corrente. Já vem DISTINCT por (empresa, título), então
+    -- não multiplica linhas. Só é consultada no ramo ext de hoje.
+    LEFT JOIN titulos_baixados_hoje bh ON m.codigo_titulo = bh.codigo_titulo
+                                  AND m.empresa_id = bh.empresa_id
     -- Contrato só entra onde NÃO há título: a condição c.origem IS NULL está no ON,
     -- não num WHERE, para não transformar o LEFT JOIN em filtro de linhas. Ambas as
     -- CTEs vêm deduplicadas por (empresa, número de contrato), então nenhum destes
@@ -1048,6 +1108,26 @@ ctr_distribuicao AS (
     ) dep_todas
     ORDER BY empresa_id, numero_contrato, codigo_departamento
 ),
+-- Títulos já baixados HOJE. Existe só para o dia corrente, que é o único em que
+-- realizado e previsto convivem: o dia tem provisões que já foram processadas e
+-- outras que ainda não, e o usuário precisa da soma das duas.
+--
+-- Defensiva de propósito. Não foi possível confirmar em produção se o Omie tira a
+-- provisão do extrato quando o título é baixado (o teste caiu num domingo, sem
+-- movimento nenhum). Se tirar, este LEFT JOIN não casa nada e é inócuo; se não
+-- tirar, é ele que impede a dupla contagem. Correto nos dois casos.
+--
+-- DISTINCT + LEFT JOIN, e não NOT EXISTS correlacionado, pelo mesmo motivo de
+-- cp_distribuicao: o Postgres não indexa CTE, e o correlacionado viraria laço
+-- aninhado varrendo a CTE inteira por linha de movimento.
+titulos_baixados_hoje AS (
+    SELECT DISTINCT empresa_id, codigo_titulo
+    FROM movimentos_unificados
+    WHERE mov_ou_extrato = 'mov'
+      AND codigo_titulo IS NOT NULL
+      AND codigo_titulo <> ''
+      AND TO_DATE(NULLIF(data_pagamento,''), 'DD/MM/YYYY') = CURRENT_DATE
+),
 movimentos_processados AS (
     SELECT
         m.*,
@@ -1101,11 +1181,26 @@ movimentos_processados AS (
         -- Fronteira temporal: passado vem do realizado (mov), futuro vem do previsto
         -- (ext). Sem isso, um pagamento agendado com data futura no mov somaria em
         -- duplicidade com a provisão correspondente do extrato.
+        --
+        -- O DIA CORRENTE é a exceção, e vem dos dois ramos. Antes ele era tratado
+        -- como futuro puro (mov < hoje, ext >= hoje): uma baixa feita hoje não era
+        -- elegível por nenhum dos dois lados — tinha saído do previsto e ainda não
+        -- valia como passado — e só reaparecia no dia seguinte. Agora o dia soma o
+        -- que já foi processado (mov) com o que ainda não foi (ext), e a provisão
+        -- de hoje só entra se o título não tiver sido baixado hoje.
+        --
+        -- Limites conhecidos, a verificar com movimento real em dia útil:
+        --   · lançamento sem título (tarifa, transferência, avulso) não tem chave
+        --     para casar — se a provisão sobreviver à baixa, duplica no dia;
+        --   · baixa parcial exclui a provisão inteira, subestimando o saldo aberto.
         CASE
             WHEN m.mov_ou_extrato = 'mov'
-             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') <  CURRENT_DATE THEN 1
+             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') <= CURRENT_DATE THEN 1
             WHEN m.mov_ou_extrato = 'ext'
-             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') >= CURRENT_DATE THEN 1
+             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') >  CURRENT_DATE THEN 1
+            WHEN m.mov_ou_extrato = 'ext'
+             AND TO_DATE(NULLIF(m.data_pagamento,''), 'DD/MM/YYYY') =  CURRENT_DATE
+             AND bh.codigo_titulo IS NULL                                           THEN 1
             ELSE 0
         END                                            AS considerar_mov_ext,
         -- O extrato traz cDesCategoria e cRazCliente prontos; servem de fallback
@@ -1148,6 +1243,10 @@ movimentos_processados AS (
     -- cp_distribuicao já vem deduplicada por (empresa, título), então este join
     -- não multiplica linhas. Hash join, não laço aninhado.
     LEFT JOIN cp_distribuicao d    ON m.codigo_titulo = d.id   AND m.empresa_id = d.empresa_id
+    -- Deduplicação do dia corrente. Já vem DISTINCT por (empresa, título), então
+    -- não multiplica linhas. Só é consultada no ramo ext de hoje.
+    LEFT JOIN titulos_baixados_hoje bh ON m.codigo_titulo = bh.codigo_titulo
+                                  AND m.empresa_id = bh.empresa_id
     -- Contrato só entra onde NÃO há título: a condição c.origem IS NULL está no ON,
     -- não num WHERE, para não transformar o LEFT JOIN em filtro de linhas. Ambas as
     -- CTEs vêm deduplicadas por (empresa, número de contrato), então nenhum destes
