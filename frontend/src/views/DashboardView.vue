@@ -235,6 +235,11 @@
                 :filtros="filtrosAtivos" :mes="mesSelecionado" tipo="receita" />
     <FluxoCaixa v-else-if="aba === 'pagar'" :grupo-id="grupoIDAtivo"
                 :filtros="filtrosAtivos" :mes="mesSelecionado" tipo="despesa" />
+    <!-- Carteira: posição das contas, e não movimento por categoria. Lê o mesmo
+         recorte das demais, mas ancorado em saldo_por_contas — ver
+         internal/dados/carteira.go. -->
+    <Carteira v-else-if="aba === 'carteira'" :grupo-id="grupoIDAtivo"
+              :filtros="filtrosAtivos" :mes="mesSelecionado" />
 
     <!-- Conteúdo -->
     <div v-else-if="dados" class="dash-content">
@@ -375,6 +380,9 @@ const ResultadoPivot = defineAsyncComponent(
 const FluxoCaixa = defineAsyncComponent(
   () => import('@/components/dashboard/FluxoCaixa.vue')
 )
+const Carteira = defineAsyncComponent(
+  () => import('@/components/dashboard/Carteira.vue')
+)
 
 const abas = [
   { id: 'geral',     label: 'VISÃO GERAL' },
@@ -382,11 +390,12 @@ const abas = [
   { id: 'fluxo',     label: 'FLUXO DE CAIXA' },
   { id: 'receber',   label: 'CONTAS A RECEBER' },
   { id: 'pagar',     label: 'CONTAS A PAGAR' },
+  { id: 'carteira',  label: 'CARTEIRA'    },
 ] as const
-const aba = ref<'geral' | 'resultado' | 'fluxo' | 'receber' | 'pagar'>('geral')
+const aba = ref<'geral' | 'resultado' | 'fluxo' | 'receber' | 'pagar' | 'carteira'>('geral')
 
 /** Abas mensais: são as que exibem o seletor de MÊS. */
-const abasMensais = ['fluxo', 'receber', 'pagar']
+const abasMensais = ['fluxo', 'receber', 'pagar', 'carteira']
 const abaMensal = computed(() => abasMensais.includes(aba.value))
 
 /** Abas que somam a inadimplencia e exibem o seletor correspondente. */

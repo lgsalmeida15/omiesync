@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Aba Carteira</title>
+<style>
+:root{
+  --bg:#fafafa; --surface:#fff; --surface-2:#f5f5f5; --topbar-bg:rgba(255,255,255,.95);
+  --border:#e5e5e5; --border-strong:#d4d4d4; --divider:rgba(0,0,0,.055); --card-header-bg:#fafafa;
+  --text:#171717; --text-muted:#525252; --text-dim:#737373; --text-oncolor:#fff;
+  --primary:#7c4ddc; --primary-weak:rgba(124,77,220,.10);
+  --tile-bg:#fafafa; --tile-border:rgba(0,0,0,.09);
+  --success:#15803d; --success-weak:rgba(21,128,61,.10);
+  --danger:#c81e1e;  --danger-weak:rgba(200,30,30,.09);
+  --warning:#8a6100; --info:#2563eb;
+  --chart-grid:rgba(0,0,0,.07); --chart-axis:#737373;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.05);
+}
+html[data-theme="dark"]{
+  --bg:#0a0a0a; --surface:#121212; --surface-2:#1c1c1c; --topbar-bg:rgba(18,18,18,.95);
+  --border:#2a2a2a; --border-strong:#3a3a3a; --divider:rgba(255,255,255,.06); --card-header-bg:#161616;
+  --text:#ededed; --text-muted:#a3a3a3; --text-dim:#8a8a8a;
+  --tile-bg:#161616; --tile-border:rgba(255,255,255,.08);
+  --success:#4ade80; --success-weak:rgba(74,222,128,.12);
+  --danger:#f87171;  --danger-weak:rgba(248,113,113,.12);
+  --chart-grid:rgba(255,255,255,.08); --chart-axis:#8a8a8a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+     font:13px/1.45 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;}
+.appbar{position:sticky;top:0;z-index:5;background:var(--topbar-bg);backdrop-filter:blur(8px);
+        border-bottom:1px solid var(--border)}
+.tf-inner{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:8px 16px}
+.fi{display:flex;flex-direction:column;gap:3px}
+.fi-label{font-size:9px;letter-spacing:.07em;color:var(--text-dim);font-weight:600}
+.fi-select,.fi-input{height:26px;padding:0 8px;border:1px solid var(--border-strong);border-radius:6px;
+  background:var(--surface);color:var(--text);font-size:12px}
+.fi--new .fi-select{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-weak)}
+.fi-clear{height:26px;width:26px;border:1px solid var(--border-strong);border-radius:6px;
+  background:var(--surface);color:var(--text-dim);cursor:pointer}
+.tabs{display:flex;gap:2px;padding:0 16px}
+.tab{border:0;background:none;padding:9px 12px;font-size:11px;font-weight:700;letter-spacing:.06em;
+  color:var(--text-dim);cursor:pointer;border-bottom:2px solid transparent}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+main{padding:16px;display:flex;flex-direction:column;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.tile{background:var(--tile-bg);border:1px solid var(--tile-border);border-radius:10px;padding:11px 13px}
+.tile .k{font-size:9.5px;letter-spacing:.07em;color:var(--text-dim);font-weight:600;text-transform:uppercase}
+.tile .v{font-size:20px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:11px;color:var(--text-muted);margin-top:2px}
+.pos{color:var(--success)} .neg{color:var(--danger)}
+.grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-sm);
+  overflow:hidden}
+.card-h{display:flex;justify-content:space-between;align-items:center;padding:9px 13px;
+  background:var(--card-header-bg);border-bottom:1px solid var(--divider)}
+.card-h h3{margin:0;font-size:11px;letter-spacing:.07em;font-weight:700;color:var(--text-muted);text-transform:uppercase}
+.card-h .hint{font-size:10.5px;color:var(--text-dim)}
+.card-b{padding:12px 13px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);font-weight:600;
+   text-align:right;padding:7px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface)}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 10px;border-bottom:1px solid var(--divider);text-align:right;font-size:12.5px}
+tbody tr:hover{background:var(--surface-2);cursor:pointer}
+tr.sel{background:var(--primary-weak)}
+tfoot td{font-weight:700;border-top:1px solid var(--border-strong);border-bottom:0;background:var(--card-header-bg)}
+.contas{display:flex;flex-direction:column;gap:7px}
+.conta{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 11px;border:1px solid var(--tile-border);
+  border-radius:9px;background:var(--tile-bg)}
+.conta .n{font-weight:600}
+.conta .b{font-size:10.5px;color:var(--text-dim)}
+.conta .sa{font-size:15px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.conta .sp{font-size:10.5px;color:var(--text-dim);text-align:right}
+.bar{height:3px;border-radius:2px;background:var(--primary);grid-column:1/-1;margin-top:5px;opacity:.75}
+.lanc{font-size:12px}
+.lanc .row{display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:5px 0;border-bottom:1px solid var(--divider)}
+.lanc .d{color:var(--text-dim);font-size:11px}
+.badge{display:inline-block;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:5px}
+.b-e{background:var(--success-weak);color:var(--success)}
+.b-s{background:var(--danger-weak);color:var(--danger)}
+.note{font-size:11px;color:var(--text-dim);padding:0 16px 24px}
+.toggle{position:fixed;right:14px;bottom:14px;border:1px solid var(--border-strong);background:var(--surface);
+  color:var(--text);border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div class="tf-inner">
+    <div class="fi"><span class="fi-label">ANO</span><select class="fi-select"><option>2026</option></select></div>
+    <div class="fi"><span class="fi-label">MÊS</span><select class="fi-select"><option>Novembro</option></select></div>
+    <div class="fi"><span class="fi-label">LANÇAMENTOS</span><select class="fi-select"><option>Realizado e previsto</option></select></div>
+    <div class="fi"><span class="fi-label">ATRASADOS</span><select class="fi-select"><option>Considerar</option></select></div>
+    <div class="fi"><span class="fi-label">EMPRESA</span><select class="fi-select"><option>3 de 4 ▾</option></select></div>
+    <div class="fi fi--new"><span class="fi-label">CONTAS</span><select class="fi-select"><option>Todas (7) ▾</option></select></div>
+    <div class="fi"><span class="fi-label">DEPARTAMENTO</span><select class="fi-select"><option>Todos ▾</option></select></div>
+    <div class="fi"><span class="fi-label">CATEGORIA</span><select class="fi-select"><option>Todas ▾</option></select></div>
+    <div class="fi"><span class="fi-label">CLIENTE / FORNECEDOR</span><input class="fi-input" placeholder="Buscar..."></div>
+    <button class="fi-clear">✕</button>
+  </div>
+  <div class="tabs">
+    <button class="tab">VISÃO GERAL</button>
+    <button class="tab">RESULTADO</button>
+    <button class="tab">FLUXO DE CAIXA</button>
+    <button class="tab">CONTAS A RECEBER</button>
+    <button class="tab">CONTAS A PAGAR</button>
+    <button class="tab active">CARTEIRA</button>
+  </div>
+</div>
+
+<main>
+
+  <!-- ── Cabeçalho de indicadores ─────────────────────────────── -->
+  <section class="kpis">
+    <div class="tile"><div class="k">Saldo consolidado hoje</div><div class="v">R$ 1.842.317</div>
+      <div class="s">7 contas · 29/11/2026</div></div>
+    <div class="tile"><div class="k">Entradas no mês</div><div class="v pos">R$ 3.106.480</div>
+      <div class="s">412 lançamentos</div></div>
+    <div class="tile"><div class="k">Saídas no mês</div><div class="v neg">R$ 2.734.902</div>
+      <div class="s">688 lançamentos</div></div>
+    <div class="tile"><div class="k">Variação do mês</div><div class="v pos">+R$ 371.578</div>
+      <div class="s">abertura R$ 1.470.739</div></div>
+    <div class="tile"><div class="k">Saldo previsto fim do mês</div><div class="v">R$ 1.598.140</div>
+      <div class="s">previsto não baixado até 30/11</div></div>
+  </section>
+
+  <div class="grid2">
+
+    <!-- ── Evolução do saldo ─────────────────────────────────── -->
+    <section class="card">
+      <div class="card-h"><h3>Evolução do saldo consolidado</h3>
+        <span class="hint">realizado até hoje · previsto tracejado</span></div>
+      <div class="card-b">
+        <svg viewBox="0 0 720 230" width="100%" height="230" role="img"
+             aria-label="Saldo consolidado por dia em novembro de 2026">
+          <g stroke="var(--chart-grid)" stroke-width="1">
+            <line x1="48" y1="20"  x2="710" y2="20"/>
+            <line x1="48" y1="68"  x2="710" y2="68"/>
+            <line x1="48" y1="116" x2="710" y2="116"/>
+            <line x1="48" y1="164" x2="710" y2="164"/>
+            <line x1="48" y1="195" x2="710" y2="195"/>
+          </g>
+          <g fill="var(--chart-axis)" font-size="9" text-anchor="end">
+            <text x="42" y="23">2,0M</text><text x="42" y="71">1,8M</text>
+            <text x="42" y="119">1,6M</text><text x="42" y="167">1,4M</text>
+          </g>
+          <!-- área realizada -->
+          <path d="M48,160 L94,152 L140,168 L186,141 L232,133 L278,150 L324,121 L370,112 L416,129
+                   L462,104 L508,96 L554,110 L600,78 L600,195 L48,195 Z"
+                fill="var(--primary)" opacity=".10"/>
+          <polyline points="48,160 94,152 140,168 186,141 232,133 278,150 324,121 370,112 416,129
+                            462,104 508,96 554,110 600,78"
+                    fill="none" stroke="var(--primary)" stroke-width="2"/>
+          <!-- projeção -->
+          <polyline points="600,78 646,92 692,101" fill="none" stroke="var(--primary)"
+                    stroke-width="2" stroke-dasharray="4 4" opacity=".6"/>
+          <circle cx="600" cy="78" r="3.5" fill="var(--primary)"/>
+          <g fill="var(--chart-axis)" font-size="9" text-anchor="middle">
+            <text x="48"  y="212">01</text><text x="140" y="212">07</text>
+            <text x="232" y="212">12</text><text x="324" y="212">16</text>
+            <text x="416" y="212">21</text><text x="508" y="212">25</text>
+            <text x="600" y="212">29</text><text x="692" y="212">30</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ── Saldo por conta ───────────────────────────────────── -->
+    <section class="card">
+      <div class="card-h"><h3>Saldo por conta</h3><span class="hint">clique isola a conta na tabela</span></div>
+      <div class="card-b contas">
+        <div class="conta"><div><div class="n">Itaú 1234-5 · C/C</div><div class="b">OTMIZ SERVIÇOS</div></div>
+          <div><div class="sa">R$ 812.405</div><div class="sp">previsto R$ 740.112</div></div>
+          <div class="bar" style="width:100%"></div></div>
+        <div class="conta"><div><div class="n">Bradesco 889-0 · C/C</div><div class="b">OTMIZ SERVIÇOS</div></div>
+          <div><div class="sa">R$ 455.980</div><div class="sp">previsto R$ 431.008</div></div>
+          <div class="bar" style="width:56%"></div></div>
+        <div class="conta"><div><div class="n">BTG CDB · Aplicação</div><div class="b">OTMIZ CRÉDITO</div></div>
+          <div><div class="sa">R$ 318.600</div><div class="sp">previsto R$ 318.600</div></div>
+          <div class="bar" style="width:39%"></div></div>
+        <div class="conta"><div><div class="n">Santander 77-1 · C/C</div><div class="b">OTMIZ TECH</div></div>
+          <div><div class="sa">R$ 196.742</div><div class="sp">previsto R$ 141.220</div></div>
+          <div class="bar" style="width:24%"></div></div>
+        <div class="conta"><div><div class="n">Caixa Interna</div><div class="b">OTMIZ SERVIÇOS</div></div>
+          <div><div class="sa neg">−R$ 41.410</div><div class="sp">previsto −R$ 32.800</div></div>
+          <div class="bar" style="width:5%;background:var(--danger)"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid2">
+
+    <!-- ── Tabela intradia ───────────────────────────────────── -->
+    <section class="card">
+      <div class="card-h"><h3>Movimento diário das contas</h3>
+        <span class="hint">entradas e saídas por dia · saldo acumulado</span></div>
+      <div class="card-b" style="max-height:360px;overflow:auto;padding:0">
+        <table>
+          <thead><tr><th>Data</th><th>Entradas</th><th>Saídas</th><th>Líquido</th><th>Saldo acumulado</th></tr></thead>
+          <tbody>
+            <tr><td>24/11 seg</td><td class="pos">182.400</td><td class="neg">(96.310)</td><td class="pos">86.090</td><td>1.712.004</td></tr>
+            <tr><td>25/11 ter</td><td class="pos">61.220</td><td class="neg">(148.907)</td><td class="neg">(87.687)</td><td>1.624.317</td></tr>
+            <tr><td>26/11 qua</td><td class="pos">240.118</td><td class="neg">(72.440)</td><td class="pos">167.678</td><td>1.791.995</td></tr>
+            <tr class="sel"><td>27/11 qui</td><td class="pos">98.002</td><td class="neg">(211.560)</td><td class="neg">(113.558)</td><td>1.678.437</td></tr>
+            <tr><td>28/11 sex</td><td class="pos">304.880</td><td class="neg">(141.000)</td><td class="pos">163.880</td><td>1.842.317</td></tr>
+            <tr style="opacity:.62"><td>30/11 dom <span class="badge b-e">previsto</span></td>
+              <td class="pos">52.000</td><td class="neg">(296.177)</td><td class="neg">(244.177)</td><td>1.598.140</td></tr>
+          </tbody>
+          <tfoot><tr><td>Novembro</td><td class="pos">3.106.480</td><td class="neg">(2.734.902)</td>
+            <td class="pos">371.578</td><td>1.842.317</td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── Drill do dia selecionado ──────────────────────────── -->
+    <section class="card">
+      <div class="card-h"><h3>Lançamentos de 27/11/2026</h3><span class="hint">14 lançamentos</span></div>
+      <div class="card-b lanc">
+        <div class="row"><span class="d">Itaú</span><span>Recebimento NF 8841 — Alpha Corp</span>
+          <span class="pos">+ 64.200</span></div>
+        <div class="row"><span class="d">Itaú</span><span>Recebimento NF 8842 — Beta Ltda</span>
+          <span class="pos">+ 33.802</span></div>
+        <div class="row"><span class="d">Bradesco</span><span>Folha de pagamento — nov/26</span>
+          <span class="neg">− 128.900</span></div>
+        <div class="row"><span class="d">Bradesco</span><span>DARF IRRF</span><span class="neg">− 21.440</span></div>
+        <div class="row"><span class="d">Santander</span><span>Aluguel sede Paulínia</span><span class="neg">− 38.120</span></div>
+        <div class="row"><span class="d">Caixa</span><span>Reembolso despesas de viagem</span><span class="neg">− 23.100</span></div>
+        <div class="row" style="border:0;padding-top:9px;font-weight:700">
+          <span class="d">Total</span><span></span><span class="neg">− 113.558</span></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<p class="note">Mockup estático — dados fictícios. Fontes previstas: <code>saldo_por_contas</code> (saldo real por conta
+no dia 1 de cada mês, âncora do acumulado) e <code>extrato</code> (movimento diário). Todos os blocos respeitam os
+filtros globais da topbar.</p>
+
+<button class="toggle" onclick="document.documentElement.dataset.theme =
+  document.documentElement.dataset.theme==='dark'?'light':'dark'">Alternar tema</button>
+</body>
+</html>

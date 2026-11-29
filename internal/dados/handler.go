@@ -64,6 +64,7 @@ func (h *Handler) Routes() http.Handler {
 	r.Get("/{grupoID}/pivot", h.pivotHandler)
 	r.Get("/{grupoID}/filtros", h.filtrosHandler)
 	r.Get("/{grupoID}/fluxo-caixa", h.fluxoCaixaHandler)
+	r.Get("/{grupoID}/carteira", h.carteiraHandler)
 
 	return r
 }
@@ -225,6 +226,26 @@ func (h *Handler) fluxoCaixaHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		response.Error(w, http.StatusInternalServerError, "erro ao consultar fluxo de caixa", err)
+		return
+	}
+	response.OK(w, data)
+}
+
+// carteiraHandler serve a aba "Carteira": posição por conta corrente e
+// movimento diário do mês selecionado.
+func (h *Handler) carteiraHandler(w http.ResponseWriter, r *http.Request) {
+	grupoID := chi.URLParam(r, "grupoID")
+	if !autorizaGrupo(w, r, grupoID) {
+		return
+	}
+
+	data, err := QueryCarteira(r.Context(), h.pool, parseDashboardParams(r, grupoID))
+	if err != nil {
+		if errors.Is(err, ErrViewNaoPopulada) {
+			response.FromAppError(w, apperror.Unprocessable(ErrViewNaoPopulada.Error()))
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "erro ao consultar carteira", err)
 		return
 	}
 	response.OK(w, data)
