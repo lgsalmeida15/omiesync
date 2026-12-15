@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { agruparContas, aplicarGrupo } from './contas'
+import {
+  agruparContas, alternarContas, codificarSelecao, contasVisiveis, ehNaoConsiderada, SELECAO_PADRAO,
+} from './contas'
 import type { ContaCorrenteItem } from '@/api/dashboard'
 
 const c = (codigo: string, descricao: string, fluxo_caixa: string): ContaCorrenteItem =>
@@ -65,42 +67,65 @@ describe('agruparContas', () => {
   })
 })
 
-describe('aplicarGrupo', () => {
-  const todos = ['1', '2', '3', '4']
+describe('seleção de contas com o corte das não consideradas', () => {
+  // 1 e 2 consideradas, 3 sem marca, 4 e 5 não consideradas.
+  const todas = [
+    c('1', 'A', 'S'), c('2', 'B', 'S'), c('3', 'C', ''), c('4', 'D', 'N'), c('5', 'E', ' n '),
+  ]
+  const padrao = { ...SELECAO_PADRAO }
+  const vis = (sel: typeof padrao) => [...contasVisiveis(todas, sel)].sort()
 
-  it('desmarcar um grupo partindo de "todas" materializa o restante', () => {
-    expect(aplicarGrupo(todos, [], ['1', '2'], false)).toEqual(['3', '4'])
+  it('o padrão mostra consideradas e sem marca, e esconde as N', () => {
+    expect(vis(padrao)).toEqual(['1', '2', '3'])
   })
 
-  it('marcar um grupo partindo de "todas" continua sendo "todas"', () => {
-    expect(aplicarGrupo(todos, [], ['1', '2'], true)).toEqual([])
+  it("normaliza a marca: ' n ' também é não considerada", () => {
+    expect(ehNaoConsiderada(c('9', 'X', ' n '))).toBe(true)
+    expect(ehNaoConsiderada(c('9', 'X', ''))).toBe(false)
   })
 
-  it('marcar um grupo soma à seleção existente', () => {
-    expect(aplicarGrupo(todos, ['3'], ['1'], true)).toEqual(['1', '3'])
+  it('desmarcar uma considerada materializa a lista e mantém o corte', () => {
+    const s = alternarContas(todas, padrao, ['1'], false)
+    expect(s.ocultarNaoConsideradas).toBe(true)
+    expect(s.contas).toEqual(['2', '3'])
+    expect(vis(s)).toEqual(['2', '3'])
   })
 
-  it('marcar tudo volta ao estado "todas" para conta nova entrar sozinha', () => {
-    expect(aplicarGrupo(todos, ['3', '4'], ['1', '2'], true)).toEqual([])
+  it('remarcar volta ao padrão, com lista vazia, para conta nova entrar sozinha', () => {
+    const s = alternarContas(todas, alternarContas(todas, padrao, ['1'], false), ['1'], true)
+    expect(s).toEqual(padrao)
   })
 
-  it('desmarcar remove só as contas do grupo', () => {
-    expect(aplicarGrupo(todos, ['1', '2', '3'], ['2'], false)).toEqual(['1', '3'])
+  it('marcar o grupo das não consideradas desliga o corte e volta a "todas"', () => {
+    const s = alternarContas(todas, padrao, ['4', '5'], true)
+    expect(s).toEqual({ contas: [], ocultarNaoConsideradas: false })
+    expect(vis(s)).toEqual(['1', '2', '3', '4', '5'])
   })
 
-  it('devolve na ordem de todos, não na ordem da seleção', () => {
-    expect(aplicarGrupo(todos, ['4', '1'], ['2'], true)).toEqual(['1', '2', '4'])
+  it('desmarcar o grupo das não consideradas religa o corte', () => {
+    const tudo = { contas: [], ocultarNaoConsideradas: false }
+    expect(alternarContas(todas, tudo, ['4', '5'], false)).toEqual(padrao)
   })
 
-  it('desmarcar grupo já ausente não altera a seleção', () => {
-    expect(aplicarGrupo(todos, ['1'], ['2', '3'], false)).toEqual(['1'])
+  it('marcar só uma N desliga o corte e deixa a lista explícita, sem trazer a outra N', () => {
+    const s = alternarContas(todas, padrao, ['4'], true)
+    expect(s.ocultarNaoConsideradas).toBe(false)
+    expect(s.contas).toEqual(['1', '2', '3', '4'])
+    expect(vis(s)).toEqual(['1', '2', '3', '4'])
   })
 
-  it('não duplica ao marcar conta já selecionada', () => {
-    expect(aplicarGrupo(todos, ['1', '2'], ['1'], true)).toEqual(['1', '2'])
+  it('"Marcar todas" (todas visíveis) traz as N e não deixa lista', () => {
+    const s = codificarSelecao(todas, new Set(todas.map(x => x.codigo)))
+    expect(s).toEqual({ contas: [], ocultarNaoConsideradas: false })
   })
 
-  it('grupo vazio é no-op', () => {
-    expect(aplicarGrupo(todos, ['1'], [], true)).toEqual(['1'])
+  it('sem nenhuma conta N o corte fica ligado, para uma N futura já nascer fora', () => {
+    const semN = todas.slice(0, 3)
+    expect(codificarSelecao(semN, new Set(['1', '2', '3']))).toEqual(padrao)
+  })
+
+  it('a lista sai na ordem das contas, não na ordem dos cliques', () => {
+    const s = alternarContas(todas, { contas: ['3'], ocultarNaoConsideradas: true }, ['1'], true)
+    expect(s.contas).toEqual(['1', '3'])
   })
 })

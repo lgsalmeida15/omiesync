@@ -81,7 +81,7 @@
           <span class="fi-label">CONTAS</span>
           <div class="fi-multi">
             <button class="fi-select fi-trigger" @click.stop="toggleDropdown('contas', $event)">
-              {{ rotuloLista('contas_correntes', filtrosDisponiveis.contas_correntes.length) }}<span class="chv">▾</span>
+              {{ rotuloContas }}<span class="chv">▾</span>
             </button>
           </div>
         </div>
@@ -141,7 +141,7 @@
       <!-- Contas correntes -->
       <div v-if="dropdown === 'contas'" class="fd-fixed" :style="fdStyle" @click.stop>
         <div class="fd-acoes">
-          <button class="fd-acao" @click="selecionarTodos('contas_correntes')">Marcar todas</button>
+          <button class="fd-acao" @click="marcarTodasContas">Marcar todas</button>
         </div>
         <template v-for="g in gruposContas" :key="g.id">
           <div class="fd-grupo">
@@ -152,8 +152,8 @@
             </span>
           </div>
           <label v-for="cc in g.contas" :key="cc.codigo" class="chk-item">
-            <input type="checkbox" :checked="marcado('contas_correntes', cc.codigo)"
-                   @change="alternar('contas_correntes', cc.codigo, todasAsContas())" />
+            <input type="checkbox" :checked="contasMarcadas.has(cc.codigo)"
+                   @change="alternarConta(cc.codigo)" />
             {{ cc.descricao }}
           </label>
         </template>
@@ -365,7 +365,10 @@ import { alternarNumero } from '@/utils/fluxocruzado'
 import {
   IconArrowUpRight, IconArrowDownRight, IconLineChart, IconCreditCard,
 } from '@/components/ui/icons'
-import { agruparContas, aplicarGrupo, type GrupoContas } from '@/utils/contas'
+import {
+  agruparContas, alternarContas, codificarSelecao, contasVisiveis, SELECAO_PADRAO,
+  type GrupoContas, type SelecaoContas,
+} from '@/utils/contas'
 
 Chart.register(...registerables, ChartDataLabels)
 
@@ -464,6 +467,7 @@ const filtrosAtivos = computed(() => ({
   // previsto, e isso vale em qualquer visão.
   inadimplencia:    filtros.inadimplencia ? true : undefined,
   trilhas:          filtros.trilhas.length === 1 ? filtros.trilhas : undefined,
+  ocultar_nao_consideradas: filtros.ocultar_nao_consideradas || undefined,
 }))
 
 // ── Estado ─────────────────────────────────────────────────────────────────
@@ -508,6 +512,13 @@ const filtros = reactive({
    * do filtro existir para quem nunca o tocar.
    */
   trilhas:           [] as string[],
+  /**
+   * Ligado por padrão: contas marcadas 'N' no Omie (não consideradas no fluxo
+   * de caixa) ficam fora dos números. Desmarcá-las no filtro de contas é o que
+   * desliga. Vai ao servidor como flag, e não como lista, para a tela não ter
+   * de esperar a lista de contas antes de pedir os dados.
+   */
+  ocultar_nao_consideradas: SELECAO_PADRAO.ocultarNaoConsideradas,
 })
 
 /*
@@ -591,18 +602,61 @@ function onAnoChange() {
 // filtrosDisponiveis é reactive, não ref: acessar .value aqui devolve undefined.
 const gruposContas = computed(() => agruparContas(filtrosDisponiveis.contas_correntes))
 
-function todasAsContas(): string[] {
-  return filtrosDisponiveis.contas_correntes.map(c => c.codigo)
+/*
+ * A seleção de contas tem duas partes — a lista e o corte das 'N' — e as
+ * caixas mostram o efeito das duas juntas. A aritmética fica em utils/contas.ts,
+ * testada: um estado mal traduzido aqui mostra uma caixa marcada para uma conta
+ * que está fora dos números, sem erro nenhum.
+ */
+const selecaoContas = computed<SelecaoContas>(() => ({
+  contas: filtros.contas_correntes,
+  ocultarNaoConsideradas: filtros.ocultar_nao_consideradas,
+}))
+
+const contasMarcadas = computed(() =>
+  contasVisiveis(filtrosDisponiveis.contas_correntes, selecaoContas.value))
+
+function aplicarSelecaoContas(s: SelecaoContas) {
+  filtros.contas_correntes         = s.contas
+  filtros.ocultar_nao_consideradas = s.ocultarNaoConsideradas
+  limparAbaixo('contas_correntes')
+  carregar()
+}
+
+function alternarConta(codigo: string) {
+  aplicarSelecaoContas(alternarContas(
+    filtrosDisponiveis.contas_correntes, selecaoContas.value,
+    [codigo], !contasMarcadas.value.has(codigo),
+  ))
 }
 
 /** Marca ou desmarca de uma vez todas as contas de um grupo. */
 function alternarGrupoContas(g: GrupoContas, marcar: boolean) {
-  filtros.contas_correntes = aplicarGrupo(
-    todasAsContas(), filtros.contas_correntes, g.contas.map(c => c.codigo), marcar,
-  )
-  limparAbaixo('contas_correntes')
-  carregar()
+  aplicarSelecaoContas(alternarContas(
+    filtrosDisponiveis.contas_correntes, selecaoContas.value,
+    g.contas.map(c => c.codigo), marcar,
+  ))
 }
+
+/** Marcar todas é literal: inclui as não consideradas. Limpar volta ao padrão. */
+function marcarTodasContas() {
+  const todas = filtrosDisponiveis.contas_correntes
+  aplicarSelecaoContas(codificarSelecao(todas, new Set(todas.map(c => c.codigo))))
+}
+
+/**
+ * No padrão o rótulo diz o que está fora, em vez de um "3 de 5" que parece
+ * escolha do usuário. Sem nenhuma conta 'N' no grupo, o padrão é "Todas".
+ */
+const rotuloContas = computed(() => {
+  const total = filtrosDisponiveis.contas_correntes.length
+  const n = contasMarcadas.value.size
+  if (n === total) return 'Todas'
+  if (filtros.ocultar_nao_consideradas && filtros.contas_correntes.length === 0) {
+    return 'Sem não consideradas'
+  }
+  return `${n} de ${total}`
+})
 
 /** Marcar todos e limpar têm o mesmo efeito: array vazio = sem filtro = todas. */
 function selecionarTodos(campo: CampoLista) {
@@ -1185,6 +1239,7 @@ function debouncedCarregar() {
 
 function limparFiltros() {
   filtros.contas_correntes = []
+  filtros.ocultar_nao_consideradas = SELECAO_PADRAO.ocultarNaoConsideradas
   filtros.departamentos    = []
   filtros.categorias       = []
   filtros.empresas         = []

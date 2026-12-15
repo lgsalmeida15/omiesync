@@ -208,6 +208,8 @@ func parseDashboardParams(r *http.Request, grupoID string) DashboardParams {
 		CategoriasExcluir: split(r.URL.Query().Get("categorias_excluir")),
 		// Vazio = as duas trilhas, como qualquer filtro marcável do produto.
 		Trilhas: split(r.URL.Query().Get("trilhas")),
+		// Desligado sem o parâmetro, pelo mesmo motivo de categorias_excluir.
+		OcultarNaoConsideradas: r.URL.Query().Get("ocultar_nao_consideradas") == "true",
 	}
 }
 

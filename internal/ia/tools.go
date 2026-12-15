@@ -204,7 +204,9 @@ preenchido com as claims do token. A IA nunca toca aqui: não há argumento de
 ferramenta que chegue a este campo.
 */
 func (e *Executor) params(ano, mes int) dados.DashboardParams {
-	return dados.DashboardParams{GrupoID: e.grupoID, Ano: ano, Mes: mes}
+	// OcultarNaoConsideradas segue o padrão da tela: sem ele, o assistente
+	// responderia com números diferentes dos que o usuário vê no dashboard.
+	return dados.DashboardParams{GrupoID: e.grupoID, Ano: ano, Mes: mes, OcultarNaoConsideradas: true}
 }
 
 // argsFerramenta são os únicos parâmetros que a IA controla. Note a ausência de

@@ -123,6 +123,12 @@ export interface DashboardParams {
    * 'previsto' é provisão. Vazio ou os dois = sem recorte.
    */
   trilhas?: string[]
+  /**
+   * Tira dos números as contas correntes marcadas 'N' (não consideradas no
+   * fluxo de caixa do Omie). Contas sem marca continuam entrando. Ligado por
+   * padrão na tela; ausente, o backend não corta nada.
+   */
+  ocultar_nao_consideradas?: boolean
 }
 
 /** Serializa os filtros para query string. Compartilhado por dashboard, pivot e filtros. */
@@ -141,6 +147,7 @@ export function paramsToQuery(params: DashboardParams): Record<string, string> {
   // Vazio e "as duas marcadas" dão no mesmo: nenhum recorte. Não serializar
   // mantém a URL limpa e a resposta idêntica à de antes do filtro existir.
   if (params.trilhas?.length === 1)     q.trilhas            = params.trilhas.join(',')
+  if (params.ocultar_nao_consideradas)  q.ocultar_nao_consideradas = 'true'
   return q
 }
 

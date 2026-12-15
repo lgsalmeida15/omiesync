@@ -145,6 +145,68 @@ func TestBuildFiltro_ListasVaziasNaoEntram(t *testing.T) {
 	}
 }
 
+// Contas 'N' saem; sem marca (NULL) e lançamento sem conta ficam — daí o COALESCE.
+func TestBuildFiltro_OcultarNaoConsideradas(t *testing.T) {
+	where, args := buildFiltro(DashboardParams{Ano: 2026, OcultarNaoConsideradas: true}, nivelTodos)
+
+	if !strings.Contains(where, condContaConsiderada) {
+		t.Errorf("deveria cortar as contas 'N'; where = %q", where)
+	}
+	if !strings.Contains(condContaConsiderada, "COALESCE(conta_considerada, '')") {
+		t.Errorf("conta sem marca não pode sumir por ser NULL; cond = %q", condContaConsiderada)
+	}
+	if len(args) != 1 {
+		t.Errorf("o corte é constante e não consome argumento; veio %d args", len(args))
+	}
+}
+
+func TestBuildFiltro_OcultarNaoConsideradasDesligadoNaoCorta(t *testing.T) {
+	where, _ := buildFiltro(DashboardParams{Ano: 2026}, nivelTodos)
+	if strings.Contains(where, "conta_considerada") {
+		t.Errorf("sem a flag a resposta deve ser idêntica à de antes; where = %q", where)
+	}
+}
+
+// O corte não consome placeholder, então os filtros seguintes continuam em $2.
+func TestBuildFiltro_OcultarNaoConsideradasNaoDesalinhaPlaceholders(t *testing.T) {
+	where, args := buildFiltro(DashboardParams{
+		Ano:                    2026,
+		OcultarNaoConsideradas: true,
+		ContasCorrentes:        []string{"101"},
+	}, nivelTodos)
+
+	if !strings.Contains(where, "codigo_conta_corrente = ANY($2)") {
+		t.Errorf("a lista de contas deveria usar $2; where = %q", where)
+	}
+	if len(args) != 2 {
+		t.Errorf("esperado ano + contas, veio %d args", len(args))
+	}
+}
+
+// Segue a cascata: fica fora do nível das empresas, entra a partir das contas.
+func TestBuildFiltro_OcultarNaoConsideradasRespeitaNivel(t *testing.T) {
+	p := DashboardParams{Ano: 2026, OcultarNaoConsideradas: true}
+	if w, _ := buildFiltro(p, nivelEmpresas); strings.Contains(w, "conta_considerada") {
+		t.Errorf("nível de empresas não deveria ter o corte; where = %q", w)
+	}
+	if w, _ := buildFiltro(p, nivelContas); !strings.Contains(w, "conta_considerada") {
+		t.Errorf("nível de contas deveria ter o corte; where = %q", w)
+	}
+}
+
+func TestBuildFiltroInadimplencia_OcultarNaoConsideradas(t *testing.T) {
+	where, args := buildFiltroInadimplencia(DashboardParams{Ano: 2026, OcultarNaoConsideradas: true}, 0)
+	if !strings.Contains(where, "COALESCE(cc_marca.fluxo_caixa, '')") {
+		t.Errorf("deveria cortar títulos de contas 'N'; where = %q", where)
+	}
+	if len(args) != 1 {
+		t.Errorf("esperado só o ano, veio %d args", len(args))
+	}
+	if !strings.Contains(fonteInadimplencia(`"s"`, "contas_pagar"), "LEFT JOIN \"s\".contas_correntes cc_marca") {
+		t.Errorf("a fonte precisa do LEFT JOIN que expõe cc_marca")
+	}
+}
+
 // ── acumularSaldos ──────────────────────────────────────────────────────────
 // É a única aritmética do saldo mensal, e um erro aqui produziria um número
 // plausível na tela — o tipo de defeito que não se acha olhando.

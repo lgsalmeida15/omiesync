@@ -69,7 +69,32 @@ type DashboardParams struct {
 	 * discordarem sobre o mesmo mês.
 	 */
 	Trilhas []string
+
+	/*
+	 * OcultarNaoConsideradas tira dos números os lançamentos das contas
+	 * correntes marcadas cFluxoCaixa = 'N' no Omie. Contas sem marca (extrato
+	 * ainda não sincronizado) e lançamentos sem conta continuam entrando: a
+	 * ausência da marca não é classificação.
+	 *
+	 * É uma flag, e não a lista de contas a incluir montada pela tela, por dois
+	 * motivos: a tela não precisa esperar a lista de contas para pedir os dados
+	 * (as duas chamadas seguem em paralelo), e uma conta nova marcada 'N' sai
+	 * sozinha, sem ninguém desmarcá-la.
+	 *
+	 * Desligada por padrão no backend, como as demais opções: quem decide o
+	 * padrão é a tela, e outros consumidores da API não herdam o corte sem pedir.
+	 *
+	 * Não mexe no saldo das contas, que já soma só as marcadas 'S' — por isso
+	 * também não entra em ancoraAplicavel: o corte aproxima o movimento do
+	 * recorte que o saldo já descreve.
+	 */
+	OcultarNaoConsideradas bool
 }
+
+// condContaConsiderada é o corte de OcultarNaoConsideradas sobre a view
+// materializada. COALESCE porque conta sem marca vem NULL e precisa ficar;
+// UPPER/TRIM pela mesma normalização que a tela aplica ao agrupar as contas.
+const condContaConsiderada = "UPPER(TRIM(COALESCE(conta_considerada, ''))) <> 'N'"
 
 // Valores aceitos em Trilhas. Qualquer outro é ignorado no parse.
 const (
@@ -317,6 +342,10 @@ func buildFiltro(p DashboardParams, ate nivelFiltro) (where string, args []any) 
 
 	if ate >= nivelEmpresas && len(p.Empresas) > 0 {
 		add("empresa_id::text = ANY($%d)", p.Empresas)
+	}
+	if ate >= nivelContas && p.OcultarNaoConsideradas {
+		// Sem placeholder: é constante, não consome argumento.
+		conditions = append(conditions, condContaConsiderada)
 	}
 	if ate >= nivelContas && len(p.ContasCorrentes) > 0 {
 		add("codigo_conta_corrente = ANY($%d)", p.ContasCorrentes)

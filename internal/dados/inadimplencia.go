@@ -100,6 +100,14 @@ func fonteInadimplencia(safe, tabela string) string {
 			ORDER BY dist_elem ->> 'cCodDep'
 			LIMIT 1
 		) AS depto ON TRUE
+
+		-- Só para ler a marca cFluxoCaixa da conta do título. UNIQUE(empresa_id,
+		-- codigo_conta_corrente) garante no máximo uma linha: o join não duplica
+		-- título. LEFT para que título sem conta, ou de conta não cadastrada,
+		-- continue aparecendo.
+		LEFT JOIN %[1]s.contas_correntes cc_marca
+		       ON cc_marca.empresa_id                  = t.empresa_id
+		      AND cc_marca.codigo_conta_corrente::text = NULLIF(t.raw ->> 'id_conta_corrente', '')
 	`, safe, tabela)
 }
 
@@ -133,6 +141,10 @@ func buildFiltroInadimplencia(p DashboardParams, mes int) (string, []any) {
 	}
 	if len(p.Empresas) > 0 {
 		add("t.empresa_id::text = ANY($%d)", p.Empresas)
+	}
+	if p.OcultarNaoConsideradas {
+		// Mesmo critério de condContaConsiderada, sobre a marca lida do cadastro.
+		conds = append(conds, "UPPER(TRIM(COALESCE(cc_marca.fluxo_caixa, ''))) <> 'N'")
 	}
 	if len(p.ContasCorrentes) > 0 {
 		add("NULLIF(t.raw ->> 'id_conta_corrente','') = ANY($%d)", p.ContasCorrentes)
