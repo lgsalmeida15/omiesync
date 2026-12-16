@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { calcularResultado, chaveSuperior, larguraAoArrastar, alturaDisponivel, totalVisivel, acumularResultado } from './resultado'
+import {
+  calcularResultado, chaveSuperior, larguraAoArrastar, alturaDisponivel, totalVisivel, acumularResultado,
+  CATEGORIA_AJUSTE_SALDO, corPorSinal,
+} from './resultado'
 import type { PivotLinha } from '@/api/pivot'
 
 function l(p: Partial<PivotLinha>): PivotLinha {
@@ -288,5 +291,46 @@ describe('acumularResultado', () => {
     const acum = acumularResultado(1000, meses)
 
     expect(acum[acum.length - 1]).toBe(1000 + total)
+  })
+})
+
+// Ajuste de Saldo: saldo inicial da conta, com sinal, no mês da data do saldo.
+describe('Ajuste de Saldo', () => {
+  const ajuste = (meses: number[]) => l({
+    tipo: 'transferencia', categoria_superior: CATEGORIA_AJUSTE_SALDO,
+    categoria_final: CATEGORIA_AJUSTE_SALDO, cliente: 'Banco A', meses,
+    total: meses.reduce((a, b) => a + b, 0),
+  })
+
+  it('positivo soma ao resultado no mês dele', () => {
+    const r = calcularResultado([ajuste(emJaneiro(500))])
+    expect(r.meses[0]).toBe(500)
+    expect(r.total).toBe(500)
+  })
+
+  it('negativo subtrai pelo próprio sinal, não pela regra da saída', () => {
+    const r = calcularResultado([...linhas, ajuste(emJaneiro(-700))])
+    // 10000 - 4000 + 3000 - 1000 = 8000; menos 700 do ajuste.
+    expect(r.meses[0]).toBe(7300)
+  })
+
+  it('o acumulado carrega o ajuste para os meses seguintes', () => {
+    const m = Array(12).fill(0)
+    m[2] = 250 // março
+    const acc = acumularResultado(1000, calcularResultado([ajuste(m)]).meses)
+    expect(acc[1]).toBe(1000)
+    expect(acc[2]).toBe(1250)
+    expect(acc[11]).toBe(1250)
+  })
+
+  it('desmarcar a categoria tira o ajuste do resultado', () => {
+    const excl = new Set([chaveSuperior('transferencia', CATEGORIA_AJUSTE_SALDO)])
+    expect(calcularResultado([ajuste(emJaneiro(500))], excl).total).toBe(0)
+  })
+
+  it('cor pelo sinal: positivo verde, negativo vermelho, zero neutro', () => {
+    expect(corPorSinal(10)).toBe('receita')
+    expect(corPorSinal(-10)).toBe('despesa')
+    expect(corPorSinal(0)).toBe('transferencia')
   })
 })

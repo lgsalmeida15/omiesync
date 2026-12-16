@@ -67,14 +67,14 @@
                 <span v-else class="pv-rotulo">{{ n.rotulo }}</span>
               </td>
               <td v-for="i in indicesVisiveis" :key="i"
-                  :class="['pv-td-num', `pv-${n.tipo}`,
+                  :class="['pv-td-num', `pv-${corCelula(n, n.meses[i])}`,
                            { 'pv-previsto': i + 1 >= dados.mes_corte, 'pv-zero': n.meses[i] === 0 }]">
-                {{ fmtPorTipo(n.meses[i], n.tipo) }}
+                {{ fmtCelula(n, n.meses[i]) }}
               </td>
               <!-- Soma os meses visíveis, não n.total: aquele guarda o ano fechado
                    e mentiria embaixo de colunas recortadas. -->
-              <td :class="['pv-td-total', `pv-${n.tipo}`]">
-                {{ fmtPorTipo(totalVisivel(n.meses, mesesVisiveis), n.tipo) }}
+              <td :class="['pv-td-total', `pv-${corCelula(n, totalVisivel(n.meses, mesesVisiveis))}`]">
+                {{ fmtCelula(n, totalVisivel(n.meses, mesesVisiveis)) }}
               </td>
             </tr>
           </tbody>
@@ -136,7 +136,10 @@ import AppSpinner from '@/components/ui/AppSpinner.vue'
 import BotaoFoco from '@/components/ui/BotaoFoco.vue'
 import { fmtNumero } from '@/utils/formato'
 import { useUiStore } from '@/stores/ui'
-import { calcularResultado, chaveSuperior, larguraAoArrastar, alturaDisponivel, totalVisivel, acumularResultado } from '@/utils/resultado'
+import {
+  calcularResultado, chaveSuperior, larguraAoArrastar, alturaDisponivel, totalVisivel, acumularResultado,
+  CATEGORIA_AJUSTE_SALDO, corPorSinal,
+} from '@/utils/resultado'
 
 const props = withDefaults(defineProps<{
   grupoId: string
@@ -312,6 +315,28 @@ interface No {
   // como magnitude positiva, entao o sinal nao distingue — quem distingue e o
   // tipo (e, dentro de transferencia, a categoria final: Entrada/Saida).
   tipo: 'receita' | 'despesa' | 'transferencia'
+  /*
+   * Cor e formato da linha. Igual ao tipo, exceto dentro de transferência a
+   * partir da categoria final: a entrada se pinta como receita e a saída como
+   * despesa (vermelha e entre parênteses), que é o sentido do dinheiro e o
+   * mesmo sinal que calcularResultado aplica. O total de Transferência e a
+   * categoria superior misturam as duas direções, então ficam neutros.
+   *
+   * 'sinal' é o Ajuste de Saldo: o valor já vem com sinal, e cada célula se
+   * pinta e se formata pelo próprio número (positivo verde, negativo vermelho).
+   */
+  cor: No['tipo'] | 'sinal'
+}
+
+function corDaLinha(l: PivotLinha, nivel: No['nivel']): No['cor'] {
+  const tipo = l.tipo as No['tipo']
+  if (tipo === 'transferencia' && nivel >= 2 && l.categoria_superior === CATEGORIA_AJUSTE_SALDO) {
+    return 'sinal'
+  }
+  if (tipo !== 'transferencia' || nivel < 3) return tipo
+  if (l.categoria_final === 'Entrada de Transferência') return 'receita'
+  if (l.categoria_final === 'Saída de Transferência')   return 'despesa'
+  return tipo
 }
 
 const zeros = () => Array(12).fill(0)
@@ -327,7 +352,7 @@ const arvore = computed<No[]>(() => {
     let n = acc.get(id)
     if (!n) {
       n = { id, nivel, rotulo, meses: zeros(), total: 0, temFilhos: nivel < 4, paiId,
-            tipo: l.tipo as No['tipo'] }
+            tipo: l.tipo as No['tipo'], cor: corDaLinha(l, nivel) }
       acc.set(id, n)
       ordem.push(id)
     }
@@ -413,6 +438,13 @@ const fmt = (v: number) => fmtNumero(v, ui.mostrarCentavos ? 2 : 0)
  */
 const fmtPorTipo = (v: number, tipo: No['tipo']) =>
   v === 0 ? '—' : fmt(tipo === 'despesa' ? -Math.abs(v) : Math.abs(v))
+
+/** Classe de cor da célula: pela linha, ou pelo valor quando a linha traz sinal. */
+const corCelula = (n: No, v: number) => n.cor === 'sinal' ? corPorSinal(v) : n.cor
+
+/** Formato da célula: negativo entre parênteses pelo sinal real no Ajuste de Saldo. */
+const fmtCelula = (n: No, v: number) =>
+  n.cor === 'sinal' ? (v === 0 ? '—' : fmt(v)) : fmtPorTipo(v, n.cor)
 
 // ── Carregamento ───────────────────────────────────────────────────────────
 async function carregar() {

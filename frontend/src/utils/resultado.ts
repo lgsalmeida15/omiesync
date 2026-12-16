@@ -22,6 +22,22 @@ export function chaveSuperior(tipo: string, categoriaSuperior: string): string {
   return `${tipo}|${categoriaSuperior}`
 }
 
+/**
+ * Categoria criada pelo sistema (internal/dados/ajuste_saldo.go): o saldo
+ * inicial de cada conta corrente, como transferência, no mês da data do saldo.
+ * Vem com sinal — conta aberta no negativo reduz o resultado —, e por isso entra
+ * na soma de calcularResultado como está, sem a regra da saída.
+ */
+export const CATEGORIA_AJUSTE_SALDO = 'Ajuste de Saldo'
+
+/**
+ * Cor de uma célula pelo sinal do valor, para linhas que trazem o sinal no
+ * próprio número (o Ajuste de Saldo). Zero fica neutro, como no resto da tabela.
+ */
+export function corPorSinal(v: number): 'receita' | 'despesa' | 'transferencia' {
+  return v > 0 ? 'receita' : v < 0 ? 'despesa' : 'transferencia'
+}
+
 /** Jan..Dez. Padrão de `mesesVisiveis`, para o chamador que não recorta nada. */
 export const TODOS_OS_MESES: Set<number> = new Set([1,2,3,4,5,6,7,8,9,10,11,12])
 

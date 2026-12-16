@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rs/zerolog/log"
 )
 
 // PivotLinha é uma folha da hierarquia tipo → categoria superior → categoria final
@@ -149,6 +150,27 @@ func QueryPivot(ctx context.Context, pool *pgxpool.Pool, p DashboardParams) (*Pi
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("dados.QueryPivot rows: %w", err)
+	}
+
+	/*
+	 * Ajuste de Saldo (ver ajuste_saldo.go): saldo inicial das contas no mês da
+	 * data do saldo, como transferência com sinal. Entra no resultado pela mesma
+	 * regra das outras linhas, então precisa vir antes do acumulado.
+	 *
+	 * Falha aqui não derruba a aba, pelo mesmo critério da âncora abaixo: o pivô
+	 * continua válido sem a linha, e o aviso no log é o que permite descobrir.
+	 */
+	if ajustes, err := queryAjusteSaldo(ctx, pool, safe, p); err == nil {
+		for _, l := range ajustes {
+			for i, v := range l.Meses {
+				resp.ResultadoMes[i] += v
+			}
+			resp.ResultadoTotal += l.Total
+			resp.Linhas = append(resp.Linhas, l)
+		}
+	} else {
+		log.Warn().Err(err).Str("grupo_id", p.GrupoID).
+			Msg("dados: ajuste de saldo indisponível; pivô segue sem ele")
 	}
 
 	resp.MesCorte = mesCorte(p.Ano)
