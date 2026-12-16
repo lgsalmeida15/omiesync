@@ -30,6 +30,21 @@ func (q *Queries) DefinirParametroLocal(ctx context.Context, arg DefinirParametr
 	return err
 }
 
+const definirParametroSessao = `-- name: DefinirParametroSessao :exec
+SELECT set_config($1::text, $2::text, false)
+`
+
+type DefinirParametroSessaoParams struct {
+	Nome  string `json:"nome"`
+	Valor string `json:"valor"`
+}
+
+// Vale enquanto a conexao existir (terceiro argumento false), como um SET.
+func (q *Queries) DefinirParametroSessao(ctx context.Context, arg DefinirParametroSessaoParams) error {
+	_, err := q.db.Exec(ctx, definirParametroSessao, arg.Nome, arg.Valor)
+	return err
+}
+
 const travarRecalculo = `-- name: TravarRecalculo :exec
 SELECT pg_advisory_xact_lock($1::bigint)
 `

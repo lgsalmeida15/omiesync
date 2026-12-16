@@ -20,3 +20,7 @@ JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = sqlc.arg('schema_nome')::text
   AND c.relname = sqlc.arg('view_nome')::text
   AND c.relkind = 'm';
+
+-- Vale enquanto a conexao existir (terceiro argumento false), como um SET.
+-- name: DefinirParametroSessao :exec
+SELECT set_config(sqlc.arg('nome')::text, sqlc.arg('valor')::text, false);
