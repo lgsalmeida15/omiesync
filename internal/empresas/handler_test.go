@@ -75,6 +75,29 @@ func sampleEmpresaResponse() *EmpresaResponse {
 	}
 }
 
+// empresaDaRota devolve uma empresa do mesmo grupo da rota. Os testes montam o
+// router sem o prefixo /admin/grupos/{grupoID}, então o grupo da rota é vazio, e o
+// handler compara a empresa com ele antes de excluir ou reativar.
+func empresaDaRota() *EmpresaResponse {
+	e := sampleEmpresaResponse()
+	e.GrupoID = ""
+	return e
+}
+
+// Empresa de outro grupo não pode ser excluída nem reativada por esta rota.
+func TestHandler_EmpresaDeOutroGrupo_Forbidden(t *testing.T) {
+	svc := &mockSvc{empresa: sampleEmpresaResponse()}
+	for _, c := range []struct{ metodo, rota string }{
+		{http.MethodDelete, "/emp-1"},
+		{http.MethodPost, "/emp-1/reativar"},
+	} {
+		rr := doReq(t, newTestHandler(svc).Routes(), c.metodo, c.rota, nil, bearerToken(t, "admin_grupo"))
+		if rr.Code != http.StatusForbidden {
+			t.Errorf("%s %s: got %d want 403", c.metodo, c.rota, rr.Code)
+		}
+	}
+}
+
 func TestHandler_RequiresAuth(t *testing.T) {
 	h := newTestHandler(&mockSvc{})
 	rr := doReq(t, h.Routes(), http.MethodGet, "/", nil, "")
@@ -130,14 +153,14 @@ func TestHandler_GetByID_NotFound(t *testing.T) {
 }
 
 func TestHandler_Delete_Success(t *testing.T) {
-	rr := doReq(t, newTestHandler(&mockSvc{}).Routes(), http.MethodDelete, "/emp-1", nil, bearerToken(t, "admin_grupo"))
+	rr := doReq(t, newTestHandler(&mockSvc{empresa: empresaDaRota()}).Routes(), http.MethodDelete, "/emp-1", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusNoContent {
 		t.Fatalf("status: got %d want 204 — %s", rr.Code, rr.Body.String())
 	}
 }
 
 func TestHandler_Delete_AlreadyDeletando(t *testing.T) {
-	svc := &mockSvc{deleteErr: apperror.Conflict("já em exclusão")}
+	svc := &mockSvc{empresa: empresaDaRota(), deleteErr: apperror.Conflict("já em exclusão")}
 	rr := doReq(t, newTestHandler(svc).Routes(), http.MethodDelete, "/emp-1", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusConflict {
 		t.Fatalf("status: got %d want 409", rr.Code)
@@ -145,14 +168,14 @@ func TestHandler_Delete_AlreadyDeletando(t *testing.T) {
 }
 
 func TestHandler_Reativar_Success(t *testing.T) {
-	rr := doReq(t, newTestHandler(&mockSvc{}).Routes(), http.MethodPost, "/emp-1/reativar", nil, bearerToken(t, "admin_grupo"))
+	rr := doReq(t, newTestHandler(&mockSvc{empresa: empresaDaRota()}).Routes(), http.MethodPost, "/emp-1/reativar", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusNoContent {
 		t.Fatalf("status: got %d want 204 — %s", rr.Code, rr.Body.String())
 	}
 }
 
 func TestHandler_Reativar_JaAtiva(t *testing.T) {
-	svc := &mockSvc{reativarErr: apperror.Conflict("já ativa")}
+	svc := &mockSvc{empresa: empresaDaRota(), reativarErr: apperror.Conflict("já ativa")}
 	rr := doReq(t, newTestHandler(svc).Routes(), http.MethodPost, "/emp-1/reativar", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusConflict {
 		t.Fatalf("status: got %d want 409", rr.Code)

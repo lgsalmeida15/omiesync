@@ -25,6 +25,23 @@ func newTestDispatcher(repo Repository) *dispatcher {
 		repo:   repo,
 		log:    zerolog.Nop(),
 		client: &http.Client{Timeout: 5 * time.Second},
+		// httptest escuta em 127.0.0.1, que a validação real recusa.
+		validarURL: func(string) error { return nil },
+	}
+}
+
+// O dispatcher de produção precisa nascer com a proteção contra SSRF ligada.
+func TestNewDispatcher_RecusaEnderecoInterno(t *testing.T) {
+	var recebidos atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { recebidos.Add(1) }))
+	defer srv.Close()
+
+	repo := &mockRepo{webhooks: []*Webhook{{ID: "w1", URL: srv.URL, Eventos: []string{EventSyncFalhou}}}}
+	d := NewDispatcher(repo, zerolog.Nop()).(*dispatcher)
+	d.dispatch("g1", Event{Tipo: EventSyncFalhou, OcorridoAt: time.Now()})
+
+	if recebidos.Load() != 0 {
+		t.Fatal("webhook foi entregue em endereço interno")
 	}
 }
 

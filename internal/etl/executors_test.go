@@ -50,8 +50,8 @@ func TestAllExecutors_NomesUnicos(t *testing.T) {
 		}
 		nomes[e.Nome()] = true
 	}
-	if len(execs) != 11 {
-		t.Errorf("esperava 11 executors, got %d", len(execs))
+	if len(execs) != 12 {
+		t.Errorf("esperava 12 executors, got %d", len(execs))
 	}
 }
 
@@ -60,6 +60,7 @@ func TestAllExecutors_TodosOsModulos(t *testing.T) {
 		"categorias", "departamentos", "contas_correntes",
 		"clientes", "contratos", "contas_pagar", "contas_receber",
 		"movimentos_financeiros", "extrato", "ordens_servico", "projetos",
+		"saldo_por_contas",
 	}
 	execs := NewAllExecutors(nil, zerolog.Nop())
 	nomes := make(map[string]bool)

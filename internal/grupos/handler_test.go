@@ -132,7 +132,7 @@ func TestHandler_GetByID_NotFound(t *testing.T) {
 	svc := &mockService{getErr: apperror.NotFound("grupo não encontrado")}
 	h := newTestHandler(svc)
 
-	rr := doReq(t, h.Routes(), http.MethodGet, "/some-id", nil, bearerToken(t, "admin_grupo"))
+	rr := doReq(t, h.Routes(), http.MethodGet, "/grupo-1", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("status: got %d want 404", rr.Code)
 	}
@@ -142,7 +142,7 @@ func TestHandler_GetByID_Success(t *testing.T) {
 	svc := &mockService{grupo: &Grupo{ID: "g1", Nome: "Alpha"}}
 	h := newTestHandler(svc)
 
-	rr := doReq(t, h.Routes(), http.MethodGet, "/g1", nil, bearerToken(t, "admin_grupo"))
+	rr := doReq(t, h.Routes(), http.MethodGet, "/grupo-1", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status: got %d want 200", rr.Code)
 	}
@@ -152,7 +152,7 @@ func TestHandler_Update_Success(t *testing.T) {
 	svc := &mockService{grupo: &Grupo{ID: "g1", Nome: "Novo Nome"}}
 	h := newTestHandler(svc)
 
-	rr := doReq(t, h.Routes(), http.MethodPut, "/g1",
+	rr := doReq(t, h.Routes(), http.MethodPut, "/grupo-1",
 		map[string]string{"nome": "Novo Nome"},
 		bearerToken(t, "admin_grupo"))
 
@@ -165,7 +165,7 @@ func TestHandler_Delete_Success(t *testing.T) {
 	svc := &mockService{}
 	h := newTestHandler(svc)
 
-	rr := doReq(t, h.Routes(), http.MethodDelete, "/g1", nil, bearerToken(t, "admin_grupo"))
+	rr := doReq(t, h.Routes(), http.MethodDelete, "/grupo-1", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusNoContent {
 		t.Fatalf("status: got %d want 204", rr.Code)
 	}
@@ -175,7 +175,7 @@ func TestHandler_Delete_WithActiveEmpresas(t *testing.T) {
 	svc := &mockService{deleteErr: apperror.Conflict("grupo possui empresas ativas")}
 	h := newTestHandler(svc)
 
-	rr := doReq(t, h.Routes(), http.MethodDelete, "/g1", nil, bearerToken(t, "admin_grupo"))
+	rr := doReq(t, h.Routes(), http.MethodDelete, "/grupo-1", nil, bearerToken(t, "admin_grupo"))
 	if rr.Code != http.StatusConflict {
 		t.Fatalf("status: got %d want 409", rr.Code)
 	}
@@ -185,8 +185,19 @@ func TestHandler_ViewerCannotDelete(t *testing.T) {
 	svc := &mockService{}
 	h := newTestHandler(svc)
 
-	rr := doReq(t, h.Routes(), http.MethodDelete, "/g1", nil, bearerToken(t, "viewer"))
+	rr := doReq(t, h.Routes(), http.MethodDelete, "/grupo-1", nil, bearerToken(t, "viewer"))
 	if rr.Code != http.StatusForbidden {
 		t.Fatalf("status: got %d want 403", rr.Code)
+	}
+}
+
+// admin_grupo de um grupo não alcança outro trocando o id da URL.
+func TestHandler_OutroGrupo_Forbidden(t *testing.T) {
+	h := newTestHandler(&mockService{grupo: &Grupo{ID: "grupo-2"}})
+	for _, metodo := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		rr := doReq(t, h.Routes(), metodo, "/grupo-2", nil, bearerToken(t, "admin_grupo"))
+		if rr.Code != http.StatusForbidden {
+			t.Errorf("%s: got %d want 403", metodo, rr.Code)
+		}
 	}
 }

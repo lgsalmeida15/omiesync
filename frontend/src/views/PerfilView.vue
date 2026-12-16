@@ -278,7 +278,7 @@ async function logout() {
 }
 .reqs .t { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); margin-bottom: 2px; }
 .req { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
-.req .mark { width: 14px; height: 14px; border-radius: var(--r-pill); border: 1.5px solid var(--border-strong); display: grid; place-items: center; flex-shrink: 0; font-size: 9px; color: transparent; }
+.req .mark { width: 14px; height: 14px; border-radius: var(--r-pill); border: 1.5px solid var(--border-strong); display: grid; place-items: center; flex-shrink: 0; font-size: var(--fs-xs); color: transparent; }
 .req.ok { color: var(--success); }
 .req.ok .mark { border-color: var(--success); background: var(--success-weak); color: var(--success); }
 

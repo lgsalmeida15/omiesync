@@ -251,16 +251,17 @@ func TestAcumularResultado_AsDuasTrilhasAbremNaMesmaAncora(t *testing.T) {
 /*
 Âncora zero é um caso de uso, não um defeito.
 
-É o que acontece quando há filtro de categoria: a série vira acumulado do
-recorte, a partir do zero. Precisa continuar somando normalmente.
+É o que acontece quando há filtro de categoria: sem saldo que sirva de âncora,
+cada mês mostra só o próprio resultado. Desde eaa2b3f não há encadeamento entre
+meses, então fevereiro NÃO soma janeiro.
 */
-func TestAcumularResultado_AncoraZeroAcumulaDoZero(t *testing.T) {
+func TestAcumularResultado_AncoraZeroNaoEncadeiaMeses(t *testing.T) {
 	out := acumularResultado([12]float64{}, 0, []GraficoMensal{
 		{Mes: 1, ResultadoRealizado: 100},
 		{Mes: 2, ResultadoRealizado: 100},
 	})
 
-	if !perto(out[0].AcumuladoRealizado, 100) || !perto(out[1].AcumuladoRealizado, 200) {
+	if !perto(out[0].AcumuladoRealizado, 100) || !perto(out[1].AcumuladoRealizado, 100) {
 		t.Fatalf("acumulado = %.2f, %.2f", out[0].AcumuladoRealizado, out[1].AcumuladoRealizado)
 	}
 }

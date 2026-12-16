@@ -272,7 +272,7 @@ watch(() => [props.grupoId, props.filtros, props.mes], carregar, { deep: true, i
 .ct-state--erro { color: var(--danger); }
 
 .ct-aviso {
-  padding: 8px 12px; border-radius: 8px;
+  padding: 8px 12px; border-radius: var(--r-sm);
   background: var(--warning-weak); color: var(--warning);
   font-size: var(--fs-xs);
 }
@@ -291,17 +291,17 @@ watch(() => [props.grupoId, props.filtros, props.mes], carregar, { deep: true, i
   color: var(--text-dim); font-weight: 600;
 }
 .ct-tile .v {
-  font-size: 20px; font-weight: 700; margin-top: 4px;
+  font-size: var(--fs-lg); font-weight: 700; margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
-.ct-tile .s { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.ct-tile .s { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 2px; }
 
 /* ── Cartões ─────────────────────────────────────────────────────────── */
 .ct-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
 
 .ct-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; box-shadow: var(--shadow-sm); overflow: hidden;
+  border-radius: var(--r); box-shadow: var(--shadow-sm); overflow: hidden;
 }
 .ct-card-head {
   display: flex; justify-content: space-between; align-items: center;
@@ -309,7 +309,7 @@ watch(() => [props.grupoId, props.filtros, props.mes], carregar, { deep: true, i
   border-bottom: 1px solid var(--divider);
 }
 .ct-card-title {
-  font-size: 11px; letter-spacing: .07em; font-weight: 700;
+  font-size: var(--fs-xs); letter-spacing: .07em; font-weight: 700;
   color: var(--text-muted);
 }
 .ct-card-sub { font-size: 10.5px; color: var(--text-dim); }
@@ -328,7 +328,7 @@ watch(() => [props.grupoId, props.filtros, props.mes], carregar, { deep: true, i
 .ct-linha--prev { stroke-dasharray: 4 4; opacity: .6; }
 .ct-eixo {
   display: flex; justify-content: space-between;
-  font-size: 10px; color: var(--chart-axis); margin-top: 4px;
+  font-size: var(--fs-xs); color: var(--chart-axis); margin-top: 4px;
 }
 
 /* ── Lista de contas ─────────────────────────────────────────────────── */
@@ -345,7 +345,7 @@ watch(() => [props.grupoId, props.filtros, props.mes], carregar, { deep: true, i
   background: var(--warning-weak); color: var(--warning); font-weight: 600;
 }
 .ct-conta-val { text-align: right; }
-.ct-conta-val .sa { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ct-conta-val .sa { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ct-conta-val .sp { font-size: 10.5px; color: var(--text-dim); }
 .ct-barra {
   grid-column: 1 / -1; margin-top: 5px; height: 3px;

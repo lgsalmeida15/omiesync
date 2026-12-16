@@ -99,12 +99,13 @@ describe('calcularResultado', () => {
     expect(r.total).toBe(8000)
   })
 
-  // O ELSE do ajuste_receita_despesa no servidor manda o não classificado para
-  // despesa. Divergir aqui faria o rodapé discordar do resto do dashboard.
-  it('tipo não classificado subtrai, como no servidor', () => {
+  // O servidor só envia receita, despesa ou transferencia: o ELSE de
+  // grupo_financeiro, na view, já entrega o não classificado como despesa, e é
+  // assim que ele chega aqui.
+  it('lançamento sem classificação chega como despesa e subtrai', () => {
     const r = calcularResultado([
       l({ tipo: 'receita', meses: emJaneiro(1000), total: 1000 }),
-      l({ tipo: 'nao classificado', categoria_superior: 'Outros', meses: emJaneiro(400), total: 400 }),
+      l({ tipo: 'despesa', categoria_superior: 'Sem categoria', meses: emJaneiro(400), total: 400 }),
     ])
     expect(r.total).toBe(600)
   })

@@ -80,12 +80,17 @@ type dispatcher struct {
 	repo   Repository
 	log    zerolog.Logger
 	client *http.Client
+	// validarURL barra destinos internos (SSRF). É campo só para o teste poder
+	// entregar em httptest, que escuta em loopback; em produção é sempre
+	// validateWebhookURL.
+	validarURL func(string) error
 }
 
 func NewDispatcher(repo Repository, log zerolog.Logger) Dispatcher {
 	return &dispatcher{
 		repo: repo,
 		log:  log.With().Str("component", "webhook_dispatcher").Logger(),
+		validarURL: validateWebhookURL,
 		client: &http.Client{
 			Timeout: httpTimeout,
 			// Não seguir redirects automaticamente — evita bypass de validação SSRF
@@ -128,7 +133,7 @@ func (d *dispatcher) sendWithRetry(wh *Webhook, event Event) {
 	}
 
 	// Valida a URL antes de qualquer tentativa — erros SSRF não são retentáveis.
-	if err := validateWebhookURL(wh.URL); err != nil {
+	if err := d.validarURL(wh.URL); err != nil {
 		d.log.Warn().
 			Err(err).
 			Str("url", wh.URL).
@@ -166,7 +171,7 @@ func (d *dispatcher) sendWithRetry(wh *Webhook, event Event) {
 }
 
 func (d *dispatcher) send(rawURL string, payload []byte) error {
-	if err := validateWebhookURL(rawURL); err != nil {
+	if err := d.validarURL(rawURL); err != nil {
 		return fmt.Errorf("url rejeitada por segurança: %w", err)
 	}
 
