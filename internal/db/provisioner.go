@@ -329,6 +329,12 @@ func provisionStatements(schemaName string) []string {
 		fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_%s_clientes_cnpj ON %s.clientes (empresa_id, cnpj_cpf)", schemaName, safe),
 		fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_%s_cp_venc ON %s.contas_pagar (empresa_id, data_vencimento, status_titulo)", schemaName, safe),
 		fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_%s_cr_venc ON %s.contas_receber (empresa_id, data_vencimento, status_titulo)", schemaName, safe),
+		// Parcial: só os atrasados, que são poucos, e é o único recorte que o dashboard
+		// lê destas tabelas. A expressão precisa ser idêntica à de buildFiltroInadimplencia.
+		// Sem subir CurrentSchemaVersion: grupos novos nascem com ele, e nos existentes é
+		// criado com CONCURRENTLY, fora da subida da API. A próxima versão cobre quem faltar.
+		fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_%s_cp_atrasado ON %s.contas_pagar (data_vencimento) WHERE UPPER(status_titulo) = 'ATRASADO'", schemaName, safe),
+		fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_%s_cr_atrasado ON %s.contas_receber (data_vencimento) WHERE UPPER(status_titulo) = 'ATRASADO'", schemaName, safe),
 		fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_%s_mov_data ON %s.movimentos_financeiros (empresa_id, data_lancamento)", schemaName, safe),
 
 		// Índices — contratos (dimensionados para o join futuro com o extrato)

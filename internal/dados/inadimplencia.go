@@ -26,6 +26,10 @@ import (
 // atrasado voltar a se esconder dentro do previsto, sem erro nenhum.
 const statusAtrasado = "Atrasado"
 
+// valorInadimplencia é o valor rateado de um título. Constante própria porque a lista
+// e o total precisam somar exatamente a mesma coisa.
+const valorInadimplencia = `t.valor_documento * COALESCE(rateio.percentual, 100) / 100.0`
+
 // colunasInadimplencia devolve exatamente o mesmo formato de colunasFluxo, para
 // que as linhas possam ser anexadas à mesma lista sem tratamento especial.
 //
@@ -44,7 +48,7 @@ const projecaoInadimplencia = `
 	%s                                                             AS tipo,
 	COALESCE(NULLIF(cat_sup.descricao, ''), 'Sem categoria')       AS categoria_superior,
 	COALESCE(NULLIF(cat_fim.descricao, ''), 'Sem categoria')       AS categoria,
-	t.valor_documento * COALESCE(rateio.percentual, 100) / 100.0   AS valor,
+	` + valorInadimplencia + `   AS valor,
 	'` + statusAtrasado + `'                                        AS status,
 	FALSE                                                          AS realizado`
 
@@ -135,7 +139,9 @@ func buildFiltroInadimplencia(p DashboardParams, mes int) (string, []any) {
 		idx++
 	}
 
-	add("EXTRACT(YEAR FROM t.data_vencimento) = $%d", p.Ano)
+	// Intervalo, e não EXTRACT(YEAR ...): só assim a data usa o índice parcial de
+	// atrasados (ver provisioner.go) e o planner consegue estimar quantos títulos há.
+	add("t.data_vencimento >= make_date($%[1]d::int, 1, 1) AND t.data_vencimento < make_date($%[1]d::int + 1, 1, 1)", p.Ano)
 	if mes >= 1 && mes <= 12 {
 		add("EXTRACT(MONTH FROM t.data_vencimento) = $%d", mes)
 	}
@@ -208,27 +214,23 @@ formam um balde próprio, ANTES de janeiro, e entram na abertura da projeção �
 uma projeção de caixa que ignora o que já venceu e não foi pago é otimista por
 construção, e otimista exatamente no valor que mais importa.
 
-Reaproveita queryInadimplencia com mês zero em vez de uma agregação própria. O
-SQL de lá carrega o rateio de categoria, a deduplicação de departamento e os
-mesmos joins da matvw; reescrever isso como SUM abriria espaço para os dois
-números divergirem — a aba mostraria um total e o acumulado partiria de outro.
-
-O custo é trazer as linhas para somar em Go. É o mesmo custo que a aba Fluxo de
-Caixa já paga quando o filtro está ligado.
+Usa o mesmo FROM, o mesmo WHERE e a mesma expressão de valor de queryInadimplencia
+com mês zero; só troca a lista pela soma. É o que garante que o total daqui e o da aba
+Fluxo de Caixa não divirjam, sem trazer dezenas de milhares de linhas para somar em Go.
 */
 func totalAtrasados(ctx context.Context, pool *pgxpool.Pool, schema string, p DashboardParams) (float64, error) {
-	linhas, err := queryInadimplencia(ctx, pool, schema, p, 0)
-	if err != nil {
-		return 0, fmt.Errorf("dados.totalAtrasados: %w", err)
-	}
+	safe := pgx.Identifier{schema}.Sanitize()
+	where, args := buildFiltroInadimplencia(p, 0)
 
 	var liquido float64
-	for _, t := range linhas {
-		if t.Tipo == "receita" {
-			liquido += t.Valor
-		} else {
-			liquido -= t.Valor
+	for tabela, sinal := range map[string]float64{"contas_receber": 1, "contas_pagar": -1} {
+		var total float64
+		sql := fmt.Sprintf("SELECT COALESCE(SUM(%s), 0)::float8 FROM %s WHERE %s",
+			valorInadimplencia, fonteInadimplencia(safe, tabela), where)
+		if err := pool.QueryRow(ctx, sql, args...).Scan(&total); err != nil {
+			return 0, fmt.Errorf("dados.totalAtrasados %s: %w", tabela, err)
 		}
+		liquido += sinal * total
 	}
 	return liquido, nil
 }

@@ -7,8 +7,7 @@ type DashboardResponse struct {
 	// SaldosMensais traz os doze saldos de uma vez para que a tela possa recortar
 	// meses sem uma ida ao servidor por clique. Saldo é posição num instante, não
 	// soma de período: recortar no cliente exige ter cada instante pronto.
-	SaldosMensais      []SaldoMes         `json:"saldos_mensais"`
-	FiltrosDisponiveis FiltrosDisponiveis `json:"filtros_disponiveis"`
+	SaldosMensais []SaldoMes `json:"saldos_mensais"`
 
 	/*
 	 * AncoraAplicavel diz se o acumulado parte do saldo das contas ou do zero.

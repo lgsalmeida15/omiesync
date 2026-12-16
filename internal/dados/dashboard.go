@@ -167,7 +167,7 @@ func QueryDashboard(ctx context.Context, pool *pgxpool.Pool, p DashboardParams) 
 	safe := pgx.Identifier{schema}.Sanitize()
 	view := viewName(p.Ano)
 
-	mensal, err := queryGraficoMensal(ctx, pool, safe, view, p)
+	mensal, realizadoMes, err := queryGraficoMensal(ctx, pool, safe, view, p)
 	if err != nil {
 		if isViewNaoPopulada(err) {
 			return nil, ErrViewNaoPopulada
@@ -178,22 +178,6 @@ func QueryDashboard(ctx context.Context, pool *pgxpool.Pool, p DashboardParams) 
 	saldoMensal, err := querySaldoMensalContasCorrentes(ctx, pool, safe, p)
 	if err != nil {
 		return nil, fmt.Errorf("dados.QueryDashboard saldo_cc: %w", err)
-	}
-
-	realizadoMes, err := queryRealizadoPorMes(ctx, pool, safe, view, p)
-	if err != nil {
-		if isViewNaoPopulada(err) {
-			return nil, ErrViewNaoPopulada
-		}
-		return nil, fmt.Errorf("dados.QueryDashboard realizado_mes: %w", err)
-	}
-
-	filtros, err := queryFiltrosDisponiveis(ctx, pool, safe, view, p)
-	if err != nil {
-		if isViewNaoPopulada(err) {
-			return nil, ErrViewNaoPopulada
-		}
-		return nil, fmt.Errorf("dados.QueryDashboard filtros: %w", err)
 	}
 
 	// Calcula cards a partir dos dados mensais
@@ -265,7 +249,6 @@ func QueryDashboard(ctx context.Context, pool *pgxpool.Pool, p DashboardParams) 
 		GraficoMensal:             mensal,
 		GraficoResultadoAcumulado: acumulado,
 		SaldosMensais:             saldosMensais,
-		FiltrosDisponiveis:        filtros,
 		AncoraAplicavel:           ancoraVale,
 		MesCorte:                  mesCorte(p.Ano),
 	}, nil
@@ -368,7 +351,19 @@ func buildFiltro(p DashboardParams, ate nivelFiltro) (where string, args []any) 
 	return strings.Join(conditions, " AND "), args
 }
 
-func queryGraficoMensal(ctx context.Context, pool *pgxpool.Pool, safe, view string, p DashboardParams) ([]GraficoMensal, error) {
+/*
+queryGraficoMensal devolve os doze meses do gráfico e o resultado REALIZADO de cada
+mês (índice 0 = janeiro), numa única leitura da view.
+
+O realizado responde "quanto disso já tocou a conta". Saldo em caixa só pode ser
+construído com ele: incluir as provisões do extrato faria o saldo de dezembro
+aparecer como dinheiro disponível hoje.
+
+Já foram duas consultas. A view de um grupo grande passa de 200 MB e cada leitura a
+percorre inteira; com o cache frio, a soma delas estourava o tempo da requisição.
+*/
+func queryGraficoMensal(ctx context.Context, pool *pgxpool.Pool, safe, view string, p DashboardParams) ([]GraficoMensal, [12]float64, error) {
+	var realizado [12]float64
 	where, args := buildFiltroAno(p)
 	/*
 	 * Receita e despesa saem separadas em REALIZADO e PREVISTO.
@@ -402,7 +397,8 @@ func queryGraficoMensal(ctx context.Context, pool *pgxpool.Pool, safe, view stri
 			COALESCE(SUM(CASE WHEN grupo_financeiro = 'receita' AND mov_ou_extrato = 'ext' THEN valor_final ELSE 0 END), 0) AS receita_prev,
 			COALESCE(SUM(CASE WHEN grupo_financeiro = 'despesa' AND mov_ou_extrato = 'ext' THEN valor_final ELSE 0 END), 0) AS despesa_prev,
 			COALESCE(SUM(CASE WHEN grupo_financeiro = 'transferencia' AND ajuste_receita_despesa = 1 AND mov_ou_extrato = 'ext' THEN valor_final ELSE 0 END), 0) AS transferencia_entrada_prev,
-			COALESCE(SUM(CASE WHEN grupo_financeiro = 'transferencia' AND ajuste_receita_despesa = 2 AND mov_ou_extrato = 'ext' THEN valor_final ELSE 0 END), 0) AS transferencia_saida_prev
+			COALESCE(SUM(CASE WHEN grupo_financeiro = 'transferencia' AND ajuste_receita_despesa = 2 AND mov_ou_extrato = 'ext' THEN valor_final ELSE 0 END), 0) AS transferencia_saida_prev,
+			COALESCE(SUM(CASE WHEN ajuste_receita_despesa = 1 THEN valor_final ELSE -valor_final END) FILTER (WHERE mov_ou_extrato = 'mov'), 0) AS realizado
 		FROM %s.%s
 		WHERE %s
 		GROUP BY mes
@@ -411,7 +407,7 @@ func queryGraficoMensal(ctx context.Context, pool *pgxpool.Pool, safe, view stri
 
 	rows, err := pool.Query(ctx, sql, args...)
 	if err != nil {
-		return nil, err
+		return nil, realizado, err
 	}
 	defer rows.Close()
 
@@ -425,15 +421,17 @@ func queryGraficoMensal(ctx context.Context, pool *pgxpool.Pool, safe, view stri
 		var mes int
 		var receita, despesa, transfEntrada, transfSaida float64
 		var receitaReal, despesaReal, transfEntradaReal, transfSaidaReal float64
-		var receitaPrev, despesaPrev, transfEntradaPrev, transfSaidaPrev float64
+		var receitaPrev, despesaPrev, transfEntradaPrev, transfSaidaPrev, realizadoMes float64
 		if err := rows.Scan(
 			&mes, &receita, &despesa, &transfEntrada, &transfSaida,
 			&receitaReal, &despesaReal, &transfEntradaReal, &transfSaidaReal,
 			&receitaPrev, &despesaPrev, &transfEntradaPrev, &transfSaidaPrev,
+			&realizadoMes,
 		); err != nil {
-			return nil, err
+			return nil, realizado, err
 		}
 		if mes >= 1 && mes <= 12 {
+			realizado[mes-1] = realizadoMes
 			m := &resultado[mes-1]
 			m.Receita = receita
 			m.Despesa = despesa
@@ -462,7 +460,7 @@ func queryGraficoMensal(ctx context.Context, pool *pgxpool.Pool, safe, view stri
 		}
 	}
 
-	return resultado, rows.Err()
+	return resultado, realizado, rows.Err()
 }
 
 // querySaldoContasCorrentesCadastro soma contas_correntes.saldo_inicial — campo
@@ -594,51 +592,6 @@ func querySaldoMensalContasCorrentes(ctx context.Context, pool *pgxpool.Pool, sa
 	}
 
 	return out, nil
-}
-
-/*
-queryRealizadoPorMes devolve o resultado REALIZADO de cada mês (índice 0 = janeiro).
-
-Separada de queryGraficoMensal, que soma realizado e previsto juntos: aquele
-número responde "quanto entrou e saiu no mês", este responde "quanto disso já
-tocou a conta". Saldo em caixa só pode ser construído com o segundo — incluir as
-provisões do extrato faria o saldo de dezembro aparecer como dinheiro disponível
-hoje.
-
-Usa os mesmos filtros do resto do dashboard (buildFiltroAno), senão o saldo
-divergiria dos cards ao lado sob o mesmo recorte.
-*/
-func queryRealizadoPorMes(ctx context.Context, pool *pgxpool.Pool, safe, view string, p DashboardParams) ([12]float64, error) {
-	var out [12]float64
-
-	where, args := buildFiltroAno(p)
-	sql := fmt.Sprintf(`
-		SELECT
-			mes,
-			COALESCE(SUM(CASE WHEN ajuste_receita_despesa = 1 THEN valor_final ELSE -valor_final END), 0) AS realizado
-		FROM %s.%s
-		WHERE %s
-		  AND mov_ou_extrato = 'mov'
-		GROUP BY mes
-	`, safe, view, where)
-
-	rows, err := pool.Query(ctx, sql, args...)
-	if err != nil {
-		return out, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var mes int
-		var valor float64
-		if err := rows.Scan(&mes, &valor); err != nil {
-			return out, err
-		}
-		if mes >= 1 && mes <= 12 {
-			out[mes-1] = valor
-		}
-	}
-	return out, rows.Err()
 }
 
 /*
@@ -783,49 +736,84 @@ func queryFiltrosDisponiveis(ctx context.Context, pool *pgxpool.Pool, safe, view
 		return f, fmt.Errorf("filtros contas_correntes: %w", err)
 	}
 
-	// Os três seguintes saem da view, cada um com o WHERE do seu nível.
-	textos := []struct {
-		coluna string
-		nivel  nivelFiltro
-		limite string
-		dest   *[]string
-		nome   string
-	}{
-		{"departamento_final", nivelContas, "", &f.Departamentos, "departamentos"},
-		{"descricao_categoria_final", nivelDepartamentos, "", &f.Categorias, "categorias"},
-		{"cliente_final", nivelCategorias, "LIMIT 300", &f.Clientes, "clientes"},
+	sql, args := sqlFiltrosDaView(safe, view, p)
+	rows, err := pool.Query(ctx, sql, args...)
+	if err != nil {
+		return f, fmt.Errorf("filtros da view: %w", err)
 	}
+	defer rows.Close()
 
-	for _, t := range textos {
-		where, args := buildFiltro(p, t.nivel)
-		sql := fmt.Sprintf(`
-			SELECT DISTINCT %s
-			FROM %s.%s
-			WHERE %s AND %s IS NOT NULL AND %s != ''
-			ORDER BY %s
-			%s
-		`, t.coluna, safe, view, where, t.coluna, t.coluna, t.coluna, t.limite)
-
-		rows, err := pool.Query(ctx, sql, args...)
-		if err != nil {
-			return f, fmt.Errorf("filtros %s: %w", t.nome, err)
+	f.Departamentos, f.Categorias, f.Clientes = []string{}, []string{}, []string{}
+	for rows.Next() {
+		var lista int
+		var v string
+		if err := rows.Scan(&lista, &v); err != nil {
+			return f, fmt.Errorf("filtros da view scan: %w", err)
 		}
-		*t.dest = []string{}
-		for rows.Next() {
-			var v string
-			if err := rows.Scan(&v); err != nil {
-				rows.Close()
-				return f, fmt.Errorf("filtros %s scan: %w", t.nome, err)
-			}
-			*t.dest = append(*t.dest, v)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return f, fmt.Errorf("filtros %s: %w", t.nome, err)
+		switch lista {
+		case listaDepartamentos:
+			f.Departamentos = append(f.Departamentos, v)
+		case listaCategorias:
+			f.Categorias = append(f.Categorias, v)
+		case listaClientes:
+			f.Clientes = append(f.Clientes, v)
 		}
 	}
-
+	if err := rows.Err(); err != nil {
+		return f, fmt.Errorf("filtros da view: %w", err)
+	}
 	return f, nil
+}
+
+const (
+	listaDepartamentos = iota + 1
+	listaCategorias
+	listaClientes
+)
+
+/*
+sqlFiltrosDaView monta as três listas que saem da view lendo-a UMA vez.
+
+A CTE reduz a view às combinações existentes sob os filtros de nível conta, que valem
+para as três listas. Depois cada uma aplica só os filtros acima dela, como em
+buildFiltro: categorias obedecem aos departamentos, e clientes, também às categorias.
+
+MATERIALIZED é explícito para a garantia de leitura única não depender do planner.
+*/
+func sqlFiltrosDaView(safe, view string, p DashboardParams) (string, []any) {
+	where, args := buildFiltro(p, nivelContas)
+
+	condDep, condCat := "", ""
+	if len(p.Departamentos) > 0 {
+		args = append(args, p.Departamentos)
+		condDep = fmt.Sprintf(" AND departamento_final = ANY($%d)", len(args))
+	}
+	if len(p.Categorias) > 0 {
+		args = append(args, p.Categorias)
+		condCat = fmt.Sprintf(" AND descricao_categoria_final = ANY($%d)", len(args))
+	}
+
+	return fmt.Sprintf(`
+		WITH base AS MATERIALIZED (
+			SELECT departamento_final, descricao_categoria_final, cliente_final
+			FROM %s.%s
+			WHERE %s
+			GROUP BY 1, 2, 3
+		)
+		SELECT lista, valor FROM (
+			SELECT DISTINCT %d AS lista, departamento_final AS valor FROM base
+			WHERE departamento_final <> ''
+			UNION ALL
+			SELECT DISTINCT %d, descricao_categoria_final FROM base
+			WHERE descricao_categoria_final <> ''%s
+			UNION ALL
+			(SELECT DISTINCT %d, cliente_final FROM base
+			 WHERE cliente_final <> ''%s%s
+			 ORDER BY 2 LIMIT 300)
+		) AS listas
+		ORDER BY lista, valor
+	`, safe, view, where,
+		listaDepartamentos, listaCategorias, condDep, listaClientes, condDep, condCat), args
 }
 
 // QueryFiltros devolve apenas as opções de filtro, sem a agregação de dados.

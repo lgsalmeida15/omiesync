@@ -7,6 +7,7 @@ Data: 15/12/2026. Situação: **aprovado**.
 | 0. Base de testes | Concluída localmente |
 | 1. Recálculo das views | Implementada e testada localmente; falta publicar e medir em produção |
 | 2 a 5 | Não iniciadas |
+| Fora das etapas: abertura do dashboard | Código pronto: a view é lida 2 vezes em vez de 8, e os títulos atrasados têm índice parcial. Com dados fictícios do porte de um grupo grande, de 102 mil para 21 mil blocos por abertura. Nos grupos existentes, o índice precisa ser criado à parte, com `CONCURRENTLY` |
 
 Para rodar também os testes com banco real, defina `TEST_DATABASE_URL`. Cada teste cria e apaga o próprio banco. O `sqlc generate` não grava em pasta cujo caminho contenha `..` (caso de `OneDrive - ..EJFA`): gere em uma cópia e traga o resultado.
 

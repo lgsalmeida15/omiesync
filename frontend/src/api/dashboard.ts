@@ -88,7 +88,6 @@ export interface DashboardData {
   grafico_resultado_acumulado: GraficoAcumulado[]
   /** Os doze saldos de uma vez, para recortar meses sem ir ao servidor. */
   saldos_mensais: SaldoMes[]
-  filtros_disponiveis: FiltrosDisponiveis
   /**
    * Se o acumulado parte do saldo das contas ou do zero. Falso quando há filtro
    * de categoria, departamento ou cliente — dimensões do lançamento, que um
