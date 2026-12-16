@@ -3,10 +3,8 @@ package worker
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 
@@ -71,25 +69,22 @@ type Worker struct {
 	reporter   progress.Reporter
 	omieConfig omie_config.Service
 	hub        *syncsvc.SSEHub
-	pool       *pgxpool.Pool
 	log        zerolog.Logger
 
-	// Coalescência de refresh por schema. As views gerenciais são do GRUPO, mas o
-	// sync é por empresa — um grupo com 5 empresas disparava 5 refreshes completos
-	// da mesma view, serializados pelo lock exclusivo do REFRESH. Observado em
-	// produção: 5 refreshes empilhados, o primeiro rodando há 26 minutos e os
-	// outros em espera, com o dashboard inacessível o tempo todo.
-	refreshMu    sync.Mutex
-	refreshAtivo map[string]*refreshState
+	// Nulos quando o worker é montado sem banco, nos testes.
+	provisioner provisionador
+	recalculo   agendadorRecalculo
 }
 
-type refreshState struct {
-	// pendente sinaliza que chegou pedido novo enquanto um refresh rodava; ao
-	// terminar, roda mais uma vez para incorporar os dados que chegaram depois.
-	pendente bool
-	// full acumula: se qualquer pedido da janela pediu histórico, o refresh final
-	// também atualiza a histórica.
-	full bool
+// provisionador mantém o schema do grupo na versão atual. db.Provisioner satisfaz.
+type provisionador interface {
+	NeedsProvisioning(ctx context.Context, schema string) bool
+	ProvisionSchema(ctx context.Context, schema string) error
+}
+
+// agendadorRecalculo recebe pedidos de recálculo das views sem bloquear o sync.
+type agendadorRecalculo interface {
+	Agendar(schema string, full bool)
 }
 
 func NewWorker(
@@ -103,7 +98,7 @@ func NewWorker(
 	pool *pgxpool.Pool,
 	log zerolog.Logger,
 ) *Worker {
-	return &Worker{
+	w := &Worker{
 		syncRepo:   syncRepo,
 		fetcher:    fetcher,
 		executors:  executors,
@@ -111,120 +106,13 @@ func NewWorker(
 		reporter:   reporter,
 		omieConfig: omieConfig,
 		hub:        hub,
-		pool:       pool,
 		log:        log.With().Str("component", "worker").Logger(),
-
-		refreshAtivo: make(map[string]*refreshState),
 	}
-}
-
-// agendarRefresh atualiza as views gerenciais do schema, garantindo no máximo um
-// REFRESH em andamento por schema.
-//
-// O REFRESH (sem CONCURRENTLY) toma lock exclusivo e bloqueia toda leitura da view.
-// Como as views são do grupo e o sync é por empresa, sem coalescência um grupo com
-// N empresas enfileira N refreshes idênticos, e o dashboard fica indisponível
-// durante a soma de todos eles.
-//
-// Se chegar pedido enquanto um refresh roda, marca pendente em vez de enfileirar:
-// ao terminar, executa mais uma vez — o suficiente para incorporar o que chegou no
-// intervalo, independente de quantos pedidos tenham ocorrido.
-func (w *Worker) agendarRefresh(schema string, full bool) {
-	w.refreshMu.Lock()
-	if st, rodando := w.refreshAtivo[schema]; rodando {
-		st.pendente = true
-		st.full = st.full || full
-		w.refreshMu.Unlock()
-		w.log.Debug().Str("schema", schema).Msg("worker: refresh já em andamento, coalescido")
-		return
+	if pool != nil {
+		w.provisioner = db.NewProvisioner(pool)
+		w.recalculo = novaFilaRecalculo(db.NewViewRefresher(pool), w.log)
 	}
-	w.refreshAtivo[schema] = &refreshState{full: full}
-	w.refreshMu.Unlock()
-
-	go func() {
-		for {
-			w.refreshMu.Lock()
-			st := w.refreshAtivo[schema]
-			executarFull := st.full
-			st.pendente = false
-			st.full = false
-			w.refreshMu.Unlock()
-
-			w.executarRefresh(schema, executarFull)
-
-			w.refreshMu.Lock()
-			if !w.refreshAtivo[schema].pendente {
-				delete(w.refreshAtivo, schema)
-				w.refreshMu.Unlock()
-				return
-			}
-			w.refreshMu.Unlock()
-		}
-	}()
-}
-
-func (w *Worker) executarRefresh(schema string, full bool) {
-	w.refreshView(schema, "matvw_gerencial_ano_corrente", 30*time.Minute)
-	if full {
-		w.refreshView(schema, "matvw_gerencial_historico", 2*time.Hour)
-	}
-}
-
-// refreshView atualiza uma view materializada preferindo CONCURRENTLY, que não toma
-// lock exclusivo — os leitores continuam enxergando o conteúdo anterior enquanto a
-// nova versão é construída.
-//
-// Sem isso o dashboard ficava indisponível durante todo o refresh. Com 5 empresas
-// sincronizando de hora em hora e jobs de até 26 minutos, a colisão era rotina.
-//
-// CONCURRENTLY exige que a view já esteja populada e tenha índice único (mv_id). Na
-// primeira carga, ou logo após um re-provisionamento que recria WITH NO DATA, é
-// preciso um refresh normal — e é justamente ele que produz o "dados ainda não
-// disponíveis" até concluir.
-func (w *Worker) refreshView(schema, view string, timeout time.Duration) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-
-	safe := pgx.Identifier{schema}.Sanitize()
-	alvo := fmt.Sprintf("%s.%s", safe, pgx.Identifier{view}.Sanitize())
-
-	var populada bool
-	if err := w.pool.QueryRow(ctx, `
-		SELECT c.relispopulated
-		FROM pg_class c
-		JOIN pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = $1 AND c.relname = $2
-	`, schema, view).Scan(&populada); err != nil {
-		w.log.Warn().Err(err).Str("schema", schema).Str("view", view).
-			Msg("worker: não foi possível verificar se a view está populada; usando refresh bloqueante")
-		populada = false
-	}
-
-	modo := "CONCURRENTLY "
-	if !populada {
-		modo = ""
-	}
-
-	inicio := time.Now()
-	_, err := w.pool.Exec(ctx, fmt.Sprintf("REFRESH MATERIALIZED VIEW %s%s", modo, alvo))
-
-	// CONCURRENTLY pode ser recusado se o índice único ainda não existir (schema de
-	// versão anterior). Cai para o modo bloqueante em vez de deixar a view desatualizada.
-	if err != nil && populada {
-		w.log.Warn().Err(err).Str("schema", schema).Str("view", view).
-			Msg("worker: refresh concorrente falhou; tentando modo bloqueante")
-		_, err = w.pool.Exec(ctx, fmt.Sprintf("REFRESH MATERIALIZED VIEW %s", alvo))
-	}
-
-	if err != nil {
-		w.log.Warn().Err(err).Str("schema", schema).Str("view", view).Msg("worker: refresh falhou")
-		return
-	}
-	w.log.Info().
-		Str("schema", schema).Str("view", view).
-		Bool("concorrente", populada).
-		Dur("duracao", time.Since(inicio)).
-		Msg("worker: view gerencial atualizada")
+	return w
 }
 
 // ProcessJob executa um job específico pelo ID.
@@ -254,10 +142,9 @@ func (w *Worker) execute(ctx context.Context, job *syncsvc.SyncJob, creds *Empre
 	}
 
 	// Provisiona schema apenas quando a versão está desatualizada — evita DDL lock contention
-	provisioner := db.NewProvisioner(w.pool)
 	reprovisionado := false
-	if provisioner.NeedsProvisioning(ctx, creds.Schema) {
-		if err := provisioner.ProvisionSchema(ctx, creds.Schema); err != nil {
+	if w.provisioner != nil && w.provisioner.NeedsProvisioning(ctx, creds.Schema) {
+		if err := w.provisioner.ProvisionSchema(ctx, creds.Schema); err != nil {
 			w.log.Warn().Err(err).Str("schema", creds.Schema).Msg("worker: re-provision schema falhou (continuando)")
 		} else {
 			// Os auto-upgrades podem dropar e recriar as views gerenciais WITH NO DATA.
@@ -268,6 +155,17 @@ func (w *Worker) execute(ctx context.Context, job *syncsvc.SyncJob, creds *Empre
 			w.log.Info().Str("schema", creds.Schema).Msg("worker: schema re-provisionado, views serão repopuladas")
 		}
 	}
+
+	// Recalcula as views na saída, qualquer que seja ela. Um módulo com erro não
+	// segura mais o dashboard: antes, uma falha recorrente em um só deixava os
+	// demais dados congelados sem aviso. Se nenhum módulo concluiu, não há o que
+	// recalcular, salvo se o re-provisionamento esvaziou as views.
+	modulosOK := 0
+	defer func() {
+		if w.recalculo != nil && (modulosOK > 0 || reprovisionado) {
+			w.recalculo.Agendar(creds.Schema, job.Tipo == "full" || reprovisionado)
+		}
+	}()
 
 	w.hub.Publish(job.EmpresaID, syncsvc.SSEEvent{
 		Type: "job.iniciado",
@@ -369,9 +267,10 @@ func (w *Worker) execute(ctx context.Context, job *syncsvc.SyncJob, creds *Empre
 						OcorridoAt: time.Now(),
 					})
 					stop = true
-					return
 				}
+				return
 			}
+			modulosOK++
 		}()
 
 		if stop {
@@ -387,14 +286,6 @@ func (w *Worker) execute(ctx context.Context, job *syncsvc.SyncJob, creds *Empre
 		w.finalizarJob(ctx, job.ID, creds.GrupoID, job.EmpresaID, "erro", msg, now)
 	} else {
 		w.finalizarJob(ctx, job.ID, creds.GrupoID, job.EmpresaID, "concluido", "", now)
-
-		// Refresh assíncrono das views gerenciais após sync bem-sucedido.
-		// Incremental: apenas ano_corrente. Full ou re-provisionamento: as duas.
-		if w.pool != nil {
-			// Re-provisionamento entra aqui: se as views foram recriadas WITH NO DATA,
-			// a histórica precisa ser repopulada mesmo num sync incremental.
-			w.agendarRefresh(creds.Schema, job.Tipo == "full" || reprovisionado)
-		}
 	}
 
 	return nil

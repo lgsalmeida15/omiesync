@@ -2,15 +2,16 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
 
 	"omie-sync-api/internal/apperror"
+	"omie-sync-api/internal/db"
 	"omie-sync-api/internal/response"
 )
 
@@ -96,30 +97,17 @@ func (r *repository) SchemaDoGrupo(ctx context.Context, grupoID string) (string,
 	return schema, nil
 }
 
-// RefreshView prefere CONCURRENTLY, que não bloqueia leitura. Cai para o modo
-// bloqueante quando a view ainda não está populada — situação em que o Postgres
-// recusa o concorrente — ou quando o índice único ainda não existe.
-func (r *repository) RefreshView(ctx context.Context, schema, view string) (concorrente bool, err error) {
-	alvo := fmt.Sprintf("%s.%s", pgx.Identifier{schema}.Sanitize(), pgx.Identifier{view}.Sanitize())
+// esperaRecalculoManual é curta porque há alguém olhando a tela: melhor avisar que
+// outro recálculo está rodando do que deixar o botão girando.
+const esperaRecalculoManual = 5 * time.Second
 
-	var populada bool
-	if err := r.pool.QueryRow(ctx, `
-		SELECT c.relispopulated
-		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = $1 AND c.relname = $2
-	`, schema, view).Scan(&populada); err != nil {
-		return false, fmt.Errorf("sync.repository.RefreshView view não encontrada: %w", err)
+// RefreshView usa a mesma rotina do worker, com a mesma trava e os mesmos limites.
+func (r *repository) RefreshView(ctx context.Context, schema, view string) (bool, error) {
+	concorrente, err := db.NewViewRefresher(r.pool).Refresh(ctx, schema, view, esperaRecalculoManual)
+	if err != nil {
+		return false, fmt.Errorf("sync.repository.RefreshView: %w", err)
 	}
-
-	if populada {
-		if _, e := r.pool.Exec(ctx, "REFRESH MATERIALIZED VIEW CONCURRENTLY "+alvo); e == nil {
-			return true, nil
-		}
-	}
-	if _, e := r.pool.Exec(ctx, "REFRESH MATERIALIZED VIEW "+alvo); e != nil {
-		return false, fmt.Errorf("sync.repository.RefreshView: %w", e)
-	}
-	return false, nil
+	return concorrente, nil
 }
 
 // ── Service ─────────────────────────────────────────────────────────────────
@@ -144,14 +132,22 @@ func (s *service) RefreshViewsGrupo(ctx context.Context, grupoID string) ([]Refr
 		return nil, apperror.NotFound("grupo não encontrado")
 	}
 
-	views := []string{"matvw_gerencial_ano_corrente", "matvw_gerencial_historico"}
+	views := []string{db.ViewAnoCorrente, db.ViewHistorico}
 	out := make([]RefreshViewResultado, 0, len(views))
+
+	// A tela desiste em 30 s. Sem isto, fechar a aba ou estourar esse prazo
+	// cancelaria um recálculo que estava prestes a concluir. O limite de tempo
+	// continua existindo, dentro do próprio banco.
+	ctx = context.WithoutCancel(ctx)
 	for _, v := range views {
 		inicio := time.Now()
 		concorrente, err := s.repo.RefreshView(ctx, schema, v)
 		res := RefreshViewResultado{View: v, Concorrente: concorrente, DuracaoSeg: time.Since(inicio).Seconds()}
 		if err != nil {
 			res.Erro = err.Error()
+			if errors.Is(err, db.ErrRecalculoOcupado) {
+				res.Erro = "Outro recálculo está em andamento. Tente novamente em instantes."
+			}
 			s.log.Warn().Err(err).Str("schema", schema).Str("view", v).Msg("sync.service: refresh manual falhou")
 		}
 		out = append(out, res)
